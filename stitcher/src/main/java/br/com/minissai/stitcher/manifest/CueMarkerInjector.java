@@ -2,37 +2,20 @@ package br.com.minissai.stitcher.manifest;
 
 import org.springframework.stereotype.Component;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
 @Component
 public class CueMarkerInjector {
 
-    private SegementUrlRewriter segementUrlRewriter;
+    private final SegmentUrlRewriter segmentUrlRewriter;
 
-    public CueMarkerInjector(SegementUrlRewriter segementUrlRewriter) {
-        this.segementUrlRewriter = segementUrlRewriter;
+    public CueMarkerInjector(SegmentUrlRewriter segmentUrlRewriter) {
+        this.segmentUrlRewriter = segmentUrlRewriter;
     }
     private static final int CYCLE_SEGMENTS = 30;
     private static final int BREAK_SEGMENTS = 8;
 
-    public static List<String> readFile() throws IOException {
-        List<String> wordList = new ArrayList<String>();
-        Path file = Path.of(System.getProperty("user.home"), "mini-ssai", "live", "canal.m3u8");
-        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                System.out.println(line);
-                wordList.add(line);
-            }
-        }
-        return wordList;
-    }
 
     public List<String> inject(List<String> manifest) {
         int mediaSequence = 0;
@@ -57,19 +40,13 @@ public class CueMarkerInjector {
                     if (mediaSeqMod30 == BREAK_SEGMENTS) {
                         result.add(pushCueIn());
                     }
-                    if (mediaSeqMod30 >= 1 && mediaSeqMod30 <=7){
+                    if (mediaSeqMod30 >= 1 && mediaSeqMod30 < BREAK_SEGMENTS){
                         result.add(pushCueOutCont(mediaSeqMod30*targetDuration, BREAK_SEGMENTS*targetDuration));
                     }
                 }
                 mediaSequence++;
             }
-            if (!line.startsWith("#")) {
-                if (!line.startsWith("http")) {
-                    result.add(segementUrlRewriter.rewrite(line));
-                }
-            } else {
-                result.add(line);
-            }
+            result.add(line);
         }
         return result;
     }

@@ -1,7 +1,7 @@
 package br.com.minissai.stitcher;
 
 import br.com.minissai.stitcher.manifest.CueMarkerInjector;
-import br.com.minissai.stitcher.manifest.SegementUrlRewriter;
+import br.com.minissai.stitcher.manifest.SegmentUrlRewriter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CueMarkerInjectorTest {
 
 
-    private final CueMarkerInjector injector = new CueMarkerInjector(new SegementUrlRewriter());
+    private final CueMarkerInjector injector = new CueMarkerInjector(new SegmentUrlRewriter(""));
 
     @Test
     @DisplayName("janela começa no início do intervalo: CUE-OUT seguido de CUE-OUT-CONT")

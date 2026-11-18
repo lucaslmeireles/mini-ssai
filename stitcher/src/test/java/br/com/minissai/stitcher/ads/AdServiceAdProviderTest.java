@@ -1,0 +1,110 @@
+package br.com.minissai.stitcher.ads;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+class AdServiceAdProviderTest {
+
+    private static final String JSON = """
+            {"totalDuration":16.0,"ads":[
+              {"id":"ad1","campaignId":"C1","segments":[
+                {"url":"ads/ad1/ad1_0.ts","duration":4.0},
+                {"url":"ads/ad1/ad1_1.ts","duration":4.0}]}]}
+            """;
+
+    private final Ad fixo = new Ad("fixo", List.of(new AdSegment("ads/fixo.ts", 4)));
+    private final AtomicReference<Double> duracaoRecebidaPeloFallback = new AtomicReference<>();
+    private final AdProvider fallback = (channel, breakSeconds) -> {
+        duracaoRecebidaPeloFallback.set(breakSeconds);
+        return List.of(fixo);
+    };
+
+    private MockRestServiceServer server;
+    private AdServiceAdProvider provider;
+
+    @BeforeEach
+    void setUp() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://ads.test");
+        server = MockRestServiceServer.bindTo(builder).build();
+        provider = new AdServiceAdProvider(builder.build(), fallback);
+    }
+
+    @Test
+    void devolveOsAnunciosDoAdService() {
+        server.expect(requestTo("http://ads.test/ads?channel=canal&maxDuration=32.0"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(JSON, MediaType.APPLICATION_JSON));
+
+        List<Ad> ads = provider.adsFor("canal", 32);
+
+        assertThat(ads).hasSize(1);
+        assertThat(ads.get(0).id()).isEqualTo("ad1");
+        assertThat(ads.get(0).segments().get(0).url()).isEqualTo("ads/ad1/ad1_0.ts");
+        assertThat(ads.get(0).segments().get(0).duration()).isEqualTo(4.0);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "32,    32.0",
+            "30.1,  30.1",
+            "240,   240.0"
+    })
+    void enviaADuracaoDoIntervaloNaUrl(double breakSeconds, String esperadoNaUrl) {
+        server.expect(requestTo("http://ads.test/ads?channel=canal&maxDuration=" + esperadoNaUrl))
+                .andRespond(withSuccess(JSON, MediaType.APPLICATION_JSON));
+
+        provider.adsFor("canal", breakSeconds);
+
+        server.verify();
+    }
+
+    @Test
+    void usaFallbackQuandoOAdServiceDaErro() {
+        server.expect(requestTo(containsString("/ads"))).andRespond(withServerError());
+
+        assertThat(provider.adsFor("canal", 32)).containsExactly(fixo);
+    }
+
+    @Test
+    void usaFallbackQuandoNaoHaConexaoOuHaTimeout() {
+        server.expect(requestTo(containsString("/ads")))
+                .andRespond(withException(new IOException("timeout")));
+
+        assertThat(provider.adsFor("canal", 32)).containsExactly(fixo);
+    }
+
+    @Test
+    void usaFallbackQuandoARespostaVemSemAnuncios() {
+        server.expect(requestTo(containsString("/ads")))
+                .andRespond(withSuccess("{\"totalDuration\":0.0,\"ads\":[]}", MediaType.APPLICATION_JSON));
+
+        assertThat(provider.adsFor("canal", 32)).containsExactly(fixo);
+    }
+
+    @Test
+    void repassaADuracaoDoIntervaloParaOFallback() {
+        server.expect(requestTo(containsString("/ads"))).andRespond(withServerError());
+
+        provider.adsFor("canal", 240);
+
+        assertThat(duracaoRecebidaPeloFallback.get()).isEqualTo(240.0);
+    }
+}

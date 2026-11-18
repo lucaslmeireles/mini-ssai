@@ -1,7 +1,8 @@
 package br.com.minissai.stitcher.manifest;
 
-import br.com.minissai.stitcher.ads.Ad;
+import br.com.minissai.stitcher.ads.AdProvider;
 import br.com.minissai.stitcher.ads.TimelineSegment;
+import br.com.minissai.stitcher.ads.TimelineService;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -13,12 +14,23 @@ import java.util.regex.Pattern;
 @Component
 public class AdSplicer {
 
-    private static final Pattern CUE_OUT_CONT = Pattern.compile("#EXT-X-CUE-OUT-CONT:(\\d+)/(\\d+)");
-    private  static final Pattern CUE_OUT_DURATION = Pattern.compile("#EXT-X-CUE-OUT:DURATION=(\\d+)");
-    public List<String> splice(List<String> manifest, List<Ad> ads) {
+    private static final Pattern CUE_OUT_CONT =
+            Pattern.compile("#EXT-X-CUE-OUT-CONT:(\\d+(?:\\.\\d+)?)/(\\d+(?:\\.\\d+)?)");
+
+    private static final Pattern CUE_OUT_DURATION =
+            Pattern.compile("#EXT-X-CUE-OUT:DURATION=(\\d+(?:\\.\\d+)?)");
+
+    private final TimelineService timelineService;
+
+    public AdSplicer(TimelineService timelineService) {
+        this.timelineService = timelineService;
+    }
+
+    public List<String> splice(List<String> manifest, AdProvider provider, String channel) {
         int targetDuration = 0;
-        boolean returnLive = false;
-        int timeElapsed = -1;
+        boolean afterAd = false;
+        boolean fetchedAdProvider = false;
+        double timeElapsed = -1;
         String extinfLine = "";
         List<TimelineSegment> timelineSegments = new ArrayList<>();
 
@@ -33,38 +45,46 @@ public class AdSplicer {
                 result.add(line);
             } else if (mDuration.matches()) {
                 //Pegar a duration e aqui fazer o popu dos ads
-                int adBreakTime = Integer.parseInt(mDuration.group(1));
-                timelineSegments = populateAds(ads, adBreakTime);
+                double adBreakTime = Double.parseDouble(mDuration.group(1));
+                timelineSegments = timelineService.createAdBreak(provider.adsFor(channel,adBreakTime));
+                //Fecth no ads, guardar esses ads, a gente determina nosso timelinesegment
+                fetchedAdProvider = true;
                 timeElapsed = 0;
             } else if (mCont.matches()) {
-                if (timelineSegments.isEmpty()) {
-                    timelineSegments = populateAds(ads, Integer.parseInt(mCont.group(2)));
+                if (!fetchedAdProvider) {
+                    double adBreakTime = Double.parseDouble(mCont.group(2));
+                    timelineSegments = timelineService.createAdBreak(provider.adsFor(channel,adBreakTime));
+                    fetchedAdProvider = true;
                 }
-                timeElapsed = Integer.parseInt(mCont.group(1));
+                timeElapsed = Double.parseDouble(mCont.group(1));
             } else if (line.startsWith("#EXT-X-CUE-IN")) {
-                returnLive = true;
+
+                //Apenas consome a linha
             } else if (line.startsWith("#EXTINF")) {
                 extinfLine = line;
             } else if (line.startsWith("#")) {
                 result.add(line);          // EXTM3U, VERSION, MEDIA-SEQUENCE...
             } else {
-                    if (timeElapsed >= 0) {
-                        int segmentIdx = timeElapsed / targetDuration;
-                        TimelineSegment segment = timelineSegments.get(segmentIdx);
-                        if (segment.startsAd()) {
-                            result.add("#EXT-X-DISCONTINUITY");
-                        }
-                        result.add("#EXTINF:" + String.format(Locale.ROOT, "%.6f", segment.segment().duration()) + ",");
-                        result.add(segment.segment().url());
-                        timeElapsed = -1;
-                    } else {
-                        if (returnLive) {
-                            result.add("#EXT-X-DISCONTINUITY");
-                            returnLive = false;
-                        }
-                        result.add(extinfLine);
-                        result.add(line);
+                int idx = timeElapsed >= 0 ? (int) (timeElapsed / targetDuration) : -1;
+                boolean hasAds = idx >= 0 && idx < timelineSegments.size();
+
+                if (hasAds) {
+                    TimelineSegment segment = timelineSegments.get(idx);
+                    if (segment.startsAd()) {
+                        result.add("#EXT-X-DISCONTINUITY");
                     }
+                    result.add("#EXTINF:" + String.format(Locale.ROOT, "%.6f", segment.segment().duration()) + ",");
+                    result.add(segment.segment().url());
+                    afterAd = true;
+                } else {
+                    if (afterAd) {
+                        result.add("#EXT-X-DISCONTINUITY");
+                        afterAd = false;
+                    }
+                    result.add(extinfLine);
+                    result.add(line);
+                }
+                timeElapsed = -1;
                 }
 
         }
@@ -72,19 +92,4 @@ public class AdSplicer {
     }
 
 
-    private List<TimelineSegment> populateAds(List<Ad> ads, int adBreakDuration) {
-        List<TimelineSegment> timelineSegments = new ArrayList<>();
-        double totalDuration = 0;
-        for (Ad ad: ads) {
-            for (int i = 0; i < ad.segments().size(); i++) {
-                    timelineSegments.add(new TimelineSegment(ad.segments().get(i), i==0));
-                    totalDuration += ad.segments().get(i).duration();
-                    if (totalDuration >= adBreakDuration) {
-                        return timelineSegments;
-                    }
-            }
-        }
-
-        return  timelineSegments;
-    }
 }

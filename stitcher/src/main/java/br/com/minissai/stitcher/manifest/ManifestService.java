@@ -1,5 +1,6 @@
 package br.com.minissai.stitcher.manifest;
 
+import br.com.minissai.stitcher.ads.AdProvider;
 import br.com.minissai.stitcher.ads.FixedAdProvider;
 import br.com.minissai.stitcher.manifest.exceptions.EmptyManifestException;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,13 +16,13 @@ import java.util.List;
 public class ManifestService {
     private final CueMarkerInjector cueMarkerInjector;
     private final AdSplicer splicer;
-    private final FixedAdProvider provider;
+    private final AdProvider provider;
     private final SegmentUrlRewriter rewriter;
     private final OriginClient restClient;
 
     public ManifestService(CueMarkerInjector cueMarkerInjector,
                            AdSplicer splicer,
-                           FixedAdProvider provider,
+                           AdProvider provider,
                            SegmentUrlRewriter rewriter,
                            OriginClient restClient
     ) {
@@ -41,7 +42,7 @@ public class ManifestService {
 
         List<String> lines = original.lines().toList();
         List<String> withCues = cueMarkerInjector.inject(lines);
-        List<String> withAds  = splicer.splice(withCues, provider.adsFor(channel));
+        List<String> withAds  = splicer.splice(withCues, provider, channel);
         List<String> rewritten = rewriter.rewriteAll(withAds);
 
         return String.join("\n", rewritten) + "\n";

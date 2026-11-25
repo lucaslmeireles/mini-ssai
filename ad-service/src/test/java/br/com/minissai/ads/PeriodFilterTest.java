@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.*;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -42,6 +43,6 @@ class PeriodFilterTest {
     private Campaign campaign(String start, String end) {
         return new Campaign("1", new Ad("1", "Teste"),
                 LocalDateTime.parse(start), LocalDateTime.parse(end),
-                1500, List.of());
+                1500, List.of(), Set.of("canal1"));
     }
 }

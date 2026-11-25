@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -42,7 +43,8 @@ class AdControllerTest {
                 LocalDateTime.parse("2026-11-01T00:00"),
                 LocalDateTime.parse("2026-11-30T00:00"),
                 1500,
-                List.of(new AdSegment("ads/ad1/ad1_0.ts", 4), new AdSegment("ads/ad1/ad1_1.ts", 4)));
+                List.of(new AdSegment("ads/ad1/ad1_0.ts", 4), new AdSegment("ads/ad1/ad1_1.ts", 4)),
+                Set.of("canal1"));
         when(service.getAds(any())).thenReturn(List.of(campaign));
 
         mvc.perform(get("/ads").param("channel", "canal1").param("maxDuration", "32"))

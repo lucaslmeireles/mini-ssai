@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -36,7 +37,8 @@ class DurationFilterTest {
         return new Campaign("1", new Ad("1", "Teste"),
                 LocalDateTime.parse("2026-11-01T00:00"),
                 LocalDateTime.parse("2026-11-30T00:00"),
-                1500, List.of(new AdSegment("url", segundos)));
+                1500, List.of(new AdSegment("url", segundos)),
+                Set.of("canal1"));
     }
 
     private AdRequest requestComMax(int segundos) {

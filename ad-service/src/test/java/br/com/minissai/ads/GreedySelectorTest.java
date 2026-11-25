@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -62,7 +63,8 @@ public class GreedySelectorTest {
                 LocalDateTime.parse("2026-11-01T00:00"),
                 LocalDateTime.parse("2026-11-30T00:00"),
                 1500,
-                List.of(segments)
+                List.of(segments),
+                Set.of("canal1")
         );
     }
 }

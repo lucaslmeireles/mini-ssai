@@ -1,0 +1,14 @@
+[
+  {
+    "id": "camp1",
+    "ad": { "id": "ad1", "company": "Empresa Exemplo" },
+    "allowedChannels": ["canal1", "canal2"],
+    "startDate": "2026-11-30T00:00:00",
+    "endDate": "2026-11-05T23:59:59",
+    "budget": 1000,
+    "segments": [
+      { "url": "http://localhost:8000/ads/ad1/ad1_0.ts", "duration": 4.0 },
+      { "url": "http://localhost:8000/ads/ad1/ad1_1.ts", "duration": 4.0 }
+    ]
+  }
+]

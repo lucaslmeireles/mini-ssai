@@ -1,0 +1,17 @@
+#EXTM3U
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:4
+#EXT-X-MEDIA-SEQUENCE:125
+#EXTINF:4.000000,
+http://localhost:8000/ads/ad2/ad2_1.ts
+#EXTINF:4.000000,
+http://localhost:8000/ads/ad2/ad2_2.ts
+#EXTINF:4.000000,
+http://localhost:8000/ads/ad2/ad2_3.ts
+#EXT-X-DISCONTINUITY
+#EXTINF:4.000000,
+canal128.ts
+#EXTINF:4.000000,
+canal129.ts
+#EXTINF:4.000000,
+canal130.ts

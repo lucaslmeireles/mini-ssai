@@ -35,8 +35,10 @@ public class AdServiceAdProvider implements AdProvider{
                     .body(AdResponse.class);
 
             if (response == null || response.ads() == null || response.ads().isEmpty()) {
+                log.warn("AdService indisponível para o canal {}, usando fallback: {}", channel, "serviço não retornou");
                 return  fallback.adsFor(channel, breakSeconds);
             }
+            log.info("AdService devolveu {} anúncio(s) para o canal {}", response.ads().size(), channel);
             return response.ads();
         } catch (RestClientException e) {
             log.warn("AdService indisponível para o canal {}, usando fallback: {}", channel, e.getMessage());

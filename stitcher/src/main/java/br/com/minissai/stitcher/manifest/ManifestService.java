@@ -1,14 +1,9 @@
 package br.com.minissai.stitcher.manifest;
 
 import br.com.minissai.stitcher.ads.AdProvider;
-import br.com.minissai.stitcher.ads.FixedAdProvider;
 import br.com.minissai.stitcher.manifest.exceptions.EmptyManifestException;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.server.ResponseStatusException;
+
 
 import java.util.List;
 

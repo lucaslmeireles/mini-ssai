@@ -7,9 +7,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 /**
- * Fonte de anúncios provisória: devolve sempre os mesmos dois anúncios
- * (ad1 e ad2, 4 segmentos de 4 s cada, 16 s por anúncio).
- * Quando o ADS existir, esta é a classe que passa a chamá-lo.
+    Fonte de anuncio para FALLBACK e testes
  */
 @Component
 public class FixedAdProvider implements AdProvider {

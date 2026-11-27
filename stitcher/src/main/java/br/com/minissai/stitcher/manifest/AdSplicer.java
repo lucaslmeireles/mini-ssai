@@ -35,8 +35,7 @@ public class AdSplicer {
         List<TimelineSegment> timelineSegments = new ArrayList<>();
 
         List<String> result = new ArrayList<>();
-        for (int i = 0; i < manifest.size(); i++) {
-            String line = manifest.get(i);
+        for (String line : manifest) {
             Matcher mCont = CUE_OUT_CONT.matcher(line);
             Matcher mDuration = CUE_OUT_DURATION.matcher(line);
             if (line.startsWith("#EXT-X-TARGETDURATION:")) {
@@ -44,27 +43,25 @@ public class AdSplicer {
                 targetDuration = Integer.parseInt(targetDurationNumber);
                 result.add(line);
             } else if (mDuration.matches()) {
-                //Pegar a duration e aqui fazer o popu dos ads
                 double adBreakTime = Double.parseDouble(mDuration.group(1));
-                timelineSegments = timelineService.createAdBreak(provider.adsFor(channel,adBreakTime));
-                //Fecth no ads, guardar esses ads, a gente determina nosso timelinesegment
+                timelineSegments = timelineService.createAdBreak(provider.adsFor(channel, adBreakTime));
                 fetchedAdProvider = true;
                 timeElapsed = 0;
             } else if (mCont.matches()) {
                 if (!fetchedAdProvider) {
                     double adBreakTime = Double.parseDouble(mCont.group(2));
-                    timelineSegments = timelineService.createAdBreak(provider.adsFor(channel,adBreakTime));
+                    timelineSegments = timelineService.createAdBreak(provider.adsFor(channel, adBreakTime));
                     fetchedAdProvider = true;
                 }
                 timeElapsed = Double.parseDouble(mCont.group(1));
             } else if (line.startsWith("#EXT-X-CUE-IN")) {
-
                 //Apenas consome a linha
             } else if (line.startsWith("#EXTINF")) {
                 extinfLine = line;
             } else if (line.startsWith("#")) {
                 result.add(line);          // EXTM3U, VERSION, MEDIA-SEQUENCE...
             } else {
+
                 int idx = timeElapsed >= 0 ? (int) (timeElapsed / targetDuration) : -1;
                 boolean hasAds = idx >= 0 && idx < timelineSegments.size();
 
@@ -85,7 +82,7 @@ public class AdSplicer {
                     result.add(line);
                 }
                 timeElapsed = -1;
-                }
+            }
 
         }
         return result;

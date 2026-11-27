@@ -11,11 +11,15 @@ import java.time.Duration;
 
 @Configuration
 public class AdServiceConfig {
+
     @Bean
     public RestClient adServiceRestClient(
             @Value("${stitcher.ad-service.url}") String url,
             @Value("${stitcher.ad-service.timeout-ms}") int timeoutMs
     ) {
+        if (!url.startsWith("http")) {
+            throw new RuntimeException("Ad Service URL not defined");
+        }
         HttpClient http = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(timeoutMs))
                 .build();

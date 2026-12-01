@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class ManifestService {
@@ -28,7 +29,7 @@ public class ManifestService {
         this.restClient = restClient;
     }
 
-    public String stitchManifest(String channel) {
+    public String stitchManifest(String channel, UUID viewerId) {
         String original = restClient.fetchManifest(channel);
 
         if (original == null || original.isBlank()) {
@@ -37,7 +38,7 @@ public class ManifestService {
 
         List<String> lines = original.lines().toList();
         List<String> withCues = cueMarkerInjector.inject(lines);
-        List<String> withAds  = splicer.splice(withCues, provider, channel);
+        List<String> withAds  = splicer.splice(withCues, provider, channel, viewerId);
         List<String> rewritten = rewriter.rewriteAll(withAds);
 
         return String.join("\n", rewritten) + "\n";

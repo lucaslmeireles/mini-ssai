@@ -4,10 +4,9 @@ package br.com.minissai.stitcher.web;
 import br.com.minissai.stitcher.manifest.ManifestService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
 
 
 @CrossOrigin
@@ -21,8 +20,8 @@ public class StitcherController {
         this.manifestService = manifestService;
     }
     @GetMapping("/live/{channel}/manifest.m3u8")
-    public ResponseEntity<String> getManifest(@PathVariable("channel") String channel) {
-        String manifest = manifestService.stitchManifest(channel);
+    public ResponseEntity<String> getManifest(@PathVariable("channel") String channel, @RequestParam("viewerId") UUID viewerId) {
+        String manifest = manifestService.stitchManifest(channel, viewerId);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/vnd.apple.mpegurl"))
                 .body(manifest);

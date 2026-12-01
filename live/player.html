@@ -4,7 +4,8 @@
   <video id="v" controls autoplay muted width="800"></video>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
   <script>
-    const url = "http://localhost:8080/live/canal/manifest.m3u8";
+    const viewerId = crypto.randomUUID();
+    const url = "http://localhost:8080/live/canal/manifest.m3u8?viewerId=" + viewerId;
     const video = document.getElementById("v");
     if (Hls.isSupported()) {
       const hls = new Hls();

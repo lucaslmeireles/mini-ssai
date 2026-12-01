@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
@@ -26,16 +27,21 @@ class AdSplicerTest {
 
     private static final double SEGMENT_SECONDS = 4.0;
     private static final int SEGMENTS_PER_AD = 4; // 4 x 4 s = 16 s por anúncio
-
+    private final UUID viewerId = UUID.randomUUID();
     private final AdSplicer splicer = new AdSplicer(new TimelineService());
     private final AdProvider provider = new FixedAdProvider("http://localhost:8000/");
+    private final List<AdBreakRequest> requests = new ArrayList<>();
+    private final AdProvider gravador = request -> {
+        requests.add(request);
+        return createAds(2);
+    };
     @Test
     @DisplayName("intervalo inteiro na janela: troca os 8 segmentos por dois anúncios, com DISCONTINUITY nas emendas")
     void insereAnunciosNaJanela() throws IOException {
         List<String> input = readResource("splice-completo-entrada.m3u8");
         List<String> expected = readResource("splice-completo-esperado.m3u8");
 
-        List<String> result = splicer.splice(input, provider, "canal");
+        List<String> result = splicer.splice(input, provider, "canal", viewerId);
 
         assertThat(result).containsExactlyElementsOf(expected);
     }
@@ -46,7 +52,7 @@ class AdSplicerTest {
         List<String> input = readResource("splice-meio-entrada.m3u8");
         List<String> expected = readResource("splice-meio-esperado.m3u8");
 
-        List<String> result = splicer.splice(input, provider, "canal");
+        List<String> result = splicer.splice(input, provider, "canal", viewerId);
 
         assertThat(result).containsExactlyElementsOf(expected);
     }
@@ -64,7 +70,7 @@ class AdSplicerTest {
                 "#EXTINF:4.000000,",
                 "canal141.ts");
 
-        List<String> result = splicer.splice(input, provider, "canal");
+        List<String> result = splicer.splice(input, provider, "canal", viewerId);
 
         assertThat(result).containsExactlyElementsOf(input);
     }
@@ -80,8 +86,8 @@ class AdSplicerTest {
     })
     void cueComNumerosInteirosOuDecimaisPassaOTotalDoIntervaloAoProvider(String linhaCue, double esperado) {
         List<Double> duracoesPedidas = new ArrayList<>();
-        AdProvider provider = (channel, breakSeconds) -> {
-            duracoesPedidas.add(breakSeconds);
+        AdProvider provider = (request) -> {
+            duracoesPedidas.add(request.breakSeconds());
             return createAds(2);
         };
 
@@ -93,14 +99,14 @@ class AdSplicerTest {
                 "#EXTINF:4.000000,",
                 "seg100.ts");
 
-        splicer.splice(manifest, provider, "canal1");
+        splicer.splice(manifest, provider, "canal1", viewerId);
 
         assertEquals(List.of(esperado), duracoesPedidas);
     }
     @Test
     void providerVazioComVariasLinhasContEChamadoUmaSoVez() {
         AtomicInteger chamadas = new AtomicInteger();
-        AdProvider provider = (channel, breakSeconds) -> {
+        AdProvider provider = (request) -> {
             chamadas.incrementAndGet();
             return List.of();
         };
@@ -119,7 +125,7 @@ class AdSplicerTest {
                 "#EXTINF:4.000000,",
                 "seg104.ts");
 
-        List<String> result = splicer.splice(manifest, provider, "canal1");
+        List<String> result = splicer.splice(manifest, provider, "canal1", viewerId);
 
         assertEquals(1, chamadas.get());
 
@@ -133,8 +139,8 @@ class AdSplicerTest {
     @Test
     void janelaComecandoNoMeioDoIntervaloDevolveAnuncios() {
         List<Double> duracoesPedidas = new ArrayList<>();
-        AdProvider provider = (channel, breakSeconds) -> {
-            duracoesPedidas.add(breakSeconds);
+        AdProvider provider = (request) -> {
+            duracoesPedidas.add(request.breakSeconds());
             return createAds(2);
         };
 
@@ -149,7 +155,7 @@ class AdSplicerTest {
                 "#EXTINF:4.000000,",
                 "seg103.ts");
 
-        List<String> result = splicer.splice(manifest, provider, "canal1");
+        List<String> result = splicer.splice(manifest, provider, "canal1", viewerId);
 
         assertEquals(List.of(32.0), duracoesPedidas);
         assertEquals(List.of(
@@ -165,7 +171,7 @@ class AdSplicerTest {
     @Test
     void cueOutSeguidoDeContChamaProviderUmaSoVez() {
         AtomicInteger chamadas = new AtomicInteger();
-        AdProvider provider = (channel, breakSeconds) -> {
+        AdProvider provider = (request) -> {
             chamadas.incrementAndGet();
             return createAds(2);
         };
@@ -181,7 +187,7 @@ class AdSplicerTest {
                 "#EXTINF:4.000000,",
                 "seg101.ts");
 
-        List<String> result = splicer.splice(manifest, provider, "canal1");
+        List<String> result = splicer.splice(manifest, provider, "canal1", viewerId);
 
         assertEquals(1, chamadas.get());
         assertEquals(List.of(
@@ -197,7 +203,7 @@ class AdSplicerTest {
 
     @Test
     void anunciosMenoresQueOIntervaloGeramUmaSoDiscontinuityNaVolta() {
-        AdProvider provider = (channel, breakSeconds) -> createAds(2);
+        AdProvider provider = (request) -> createAds(2);
 
         List<String> manifest = new ArrayList<>(List.of(
                 "#EXTM3U",
@@ -216,7 +222,7 @@ class AdSplicerTest {
         manifest.add("#EXTINF:4.000000,");
         manifest.add("seg110.ts");
 
-        List<String> result = splicer.splice(manifest, provider, "canal1");
+        List<String> result = splicer.splice(manifest, provider, "canal1", viewerId);
 
         // Segmentos originais voltam a partir do seg108 (índice 8 >= 8 segmentos de anúncio)
         int volta = result.indexOf("seg108.ts");
@@ -232,9 +238,9 @@ class AdSplicerTest {
 
     @Test
     void anunciosDoTamanhoDoIntervaloVoltamAoProgramaPeloCueIn() {
-        AdProvider provider = (channel, breakSeconds) -> createAds(2);
+        AdProvider provider = (request) -> createAds(2);
 
-        List<String> result = splicer.splice(manifestComIntervalo(32, true), provider, "canal1");
+        List<String> result = splicer.splice(manifestComIntervalo(32, true), provider, "canal1", viewerId);
 
         // Nenhum segmento original do intervalo sobrevive
         assertFalse(result.contains("seg100.ts"));
@@ -252,8 +258,8 @@ class AdSplicerTest {
     @Test
     void cueOutComDuracaoDecimalPassaADuracaoExataAoProvider() {
         List<Double> duracoesPedidas = new ArrayList<>();
-        AdProvider provider = (channel, breakSeconds) -> {
-            duracoesPedidas.add(breakSeconds);
+        AdProvider provider = (request) -> {
+            duracoesPedidas.add(request.breakSeconds());
             return createAds(2);
         };
 
@@ -265,7 +271,7 @@ class AdSplicerTest {
                 "#EXTINF:4.000000,",
                 "seg100.ts");
 
-        splicer.splice(manifest, provider, "canal1");
+        splicer.splice(manifest, provider, "canal1", viewerId);
 
         assertEquals(List.of(30.1), duracoesPedidas);
     }
@@ -277,8 +283,8 @@ class AdSplicerTest {
     })
     void janelaSoComContPassaOTotalDoIntervaloAoProvider(String linhaCont, double esperado) {
         List<Double> duracoesPedidas = new ArrayList<>();
-        AdProvider provider = (channel, breakSeconds) -> {
-            duracoesPedidas.add(breakSeconds);
+        AdProvider provider = (request) -> {
+            duracoesPedidas.add(request.breakSeconds());
             return createAds(2);
         };
 
@@ -290,7 +296,7 @@ class AdSplicerTest {
                 "#EXTINF:4.000000,",
                 "seg102.ts");
 
-        splicer.splice(manifest, provider, "canal1");
+        splicer.splice(manifest, provider, "canal1", viewerId);
 
         assertEquals(List.of(esperado), duracoesPedidas);
     }
@@ -298,7 +304,7 @@ class AdSplicerTest {
     @Test
     void semCueOProviderNaoEChamadoEOManifestoSaiIgual() {
         AtomicInteger chamadas = new AtomicInteger();
-        AdProvider provider = (channel, breakSeconds) -> {
+        AdProvider provider = (request) -> {
             chamadas.incrementAndGet();
             return createAds(2);
         };
@@ -312,10 +318,37 @@ class AdSplicerTest {
                 "#EXTINF:4.000000,",
                 "seg101.ts");
 
-        List<String> result = splicer.splice(manifest, provider, "canal1");
+        List<String> result = splicer.splice(manifest, provider, "canal1", viewerId);
 
         assertEquals(0, chamadas.get());
         assertEquals(manifest, result);
+    }
+    @ParameterizedTest
+    @CsvSource(
+            {
+                    "'#EXT-X-CUE-OUT:DURATION=32', 100, 2",
+                    "'#EXT-X-CUE-OUT:DURATION=32', 101, 1"
+            }
+    )
+    void breakIdEhONumeroAbsolutoDoSegmentoDoCueOut(String linhaCue, int mediaSequence, int segmentosAntes) {
+        List<String> manifest = manifestoComCue(mediaSequence, segmentosAntes, linhaCue);
+
+        splicer.splice(manifest, gravador, "canal1", viewerId);
+        assertThat(requests.get(0).breakId()).isEqualTo("102");
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            {
+                    "'#EXT-X-CUE-OUT-CONT:4.0/32.0', 103, 0",
+                    "'#EXT-X-CUE-OUT-CONT:16.0/32.0', 106, 0"
+            }
+    )
+    void breakIdEhOMesmoQuandoAJanelaComecaNoMeioDoIntervalo(String linhaCue, int mediaSequence, int segmentosAntes) {
+        List<String> manifest = manifestoComCue(mediaSequence, segmentosAntes, linhaCue);
+
+        splicer.splice(manifest, gravador, "canal1", viewerId);
+        assertThat(requests.get(0).breakId()).isEqualTo("102");
     }
 
     private List<Ad> createAds(int qtd_ads) {
@@ -367,4 +400,23 @@ class AdSplicerTest {
         manifest.add("seg" + (100 + segmentosNoIntervalo) + ".ts");
         return manifest;
     }
+
+    private List<String> manifestoComCue(int mediaSequence, int segmentosAntes, String linhaCue) {
+        List<String> manifest = new ArrayList<>(List.of(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                String.format("#EXT-X-MEDIA-SEQUENCE:%d", mediaSequence)));
+        for (int i = 0; i < segmentosAntes; i++) {
+            manifest.add("#EXTINF:4.000000,");
+            manifest.add("seg" + (mediaSequence + i) + ".ts");
+        }
+        manifest.add(linhaCue);
+        manifest.add("#EXTINF:4.000000,");
+        manifest.add("seg" + (mediaSequence + segmentosAntes) + ".ts");
+
+        return manifest;
+    }
+
+
+
 }

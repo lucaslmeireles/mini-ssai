@@ -14,7 +14,6 @@ import java.util.List;
 
 
 @Component
-@Primary
 public class AdServiceAdProvider implements AdProvider{
 
     private static final Logger log = LoggerFactory.getLogger(AdServiceAdProvider.class);
@@ -27,22 +26,23 @@ public class AdServiceAdProvider implements AdProvider{
         this.fallback = fallback;
     }
 
-    public List<Ad> adsFor(String channel, double breakSeconds) {
+    public List<Ad> adsFor(AdBreakRequest request) {
         try {
             AdResponse response = client.get()
-                    .uri("/ads?channel={c}&maxDuration={d}",channel,breakSeconds)
+                    .uri("/ads?channel={c}&maxDuration={d}",request.channel(),request.breakSeconds())
                     .retrieve()
                     .body(AdResponse.class);
 
             if (response == null || response.ads() == null || response.ads().isEmpty()) {
-                log.warn("AdService indisponível para o canal {}, usando fallback: {}", channel, "serviço não retornou");
-                return  fallback.adsFor(channel, breakSeconds);
+                log.warn("AdService indisponível para o canal {}, usando fallback: {}", request.channel(), "serviço não retornou");
+                return  fallback.adsFor(request);
             }
-            log.info("AdService devolveu {} anúncio(s) para o canal {}", response.ads().size(), channel);
+            log.info("AdService devolveu {} anúncio(s) para o canal {} breakKey: {}", response.ads().size(), request.channel(), new BreakKey(request.channel(), request.viewerId() , request.breakId()));
             return response.ads();
         } catch (RestClientException e) {
-            log.warn("AdService indisponível para o canal {}, usando fallback: {}", channel, e.getMessage());
-            return fallback.adsFor(channel, breakSeconds);
+            log.warn("AdService indisponível para o canal {}, usando fallback: {}", request.channel(), e.getMessage());
+            return fallback.adsFor(request);
         }
     }
+
 }

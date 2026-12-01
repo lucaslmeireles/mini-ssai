@@ -1,5 +1,6 @@
 package br.com.minissai.stitcher.manifest;
 
+import br.com.minissai.stitcher.ads.AdBreakRequest;
 import br.com.minissai.stitcher.ads.AdProvider;
 import br.com.minissai.stitcher.ads.TimelineSegment;
 import br.com.minissai.stitcher.ads.TimelineService;
@@ -8,6 +9,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -26,8 +28,10 @@ public class AdSplicer {
         this.timelineService = timelineService;
     }
 
-    public List<String> splice(List<String> manifest, AdProvider provider, String channel) {
+    public List<String> splice(List<String> manifest, AdProvider provider, String channel, UUID viewerId) {
         int targetDuration = 0;
+        int mediaSequence = 0;
+        int segmentSeen = 0;
         boolean afterAd = false;
         boolean fetchedAdProvider = false;
         double timeElapsed = -1;
@@ -42,29 +46,35 @@ public class AdSplicer {
                 String targetDurationNumber = line.replace("#EXT-X-TARGETDURATION:", "").strip();
                 targetDuration = Integer.parseInt(targetDurationNumber);
                 result.add(line);
+
+            } else if (line.startsWith("#EXT-X-MEDIA-SEQUENCE:")) {
+                String mediaSequenceStr = line.replace("#EXT-X-MEDIA-SEQUENCE:", "").strip();
+                mediaSequence = Integer.parseInt(mediaSequenceStr);
+                result.add(line);
+
             } else if (mDuration.matches()) {
                 double adBreakTime = Double.parseDouble(mDuration.group(1));
-                timelineSegments = timelineService.createAdBreak(provider.adsFor(channel, adBreakTime));
+                timelineSegments = timelineService.createAdBreak(provider.adsFor(makeRequest(channel, adBreakTime, viewerId, mediaSequence, segmentSeen, timeElapsed, targetDuration)));
                 fetchedAdProvider = true;
                 timeElapsed = 0;
             } else if (mCont.matches()) {
+                timeElapsed = Double.parseDouble(mCont.group(1));
                 if (!fetchedAdProvider) {
                     double adBreakTime = Double.parseDouble(mCont.group(2));
-                    timelineSegments = timelineService.createAdBreak(provider.adsFor(channel, adBreakTime));
+                    timelineSegments = timelineService.createAdBreak(provider.adsFor(makeRequest(channel, adBreakTime, viewerId, mediaSequence, segmentSeen, timeElapsed, targetDuration)));
                     fetchedAdProvider = true;
                 }
-                timeElapsed = Double.parseDouble(mCont.group(1));
+
             } else if (line.startsWith("#EXT-X-CUE-IN")) {
-                //Apenas consome a linha
+                timeElapsed = -1;
+                fetchedAdProvider = false;
             } else if (line.startsWith("#EXTINF")) {
                 extinfLine = line;
             } else if (line.startsWith("#")) {
                 result.add(line);          // EXTM3U, VERSION, MEDIA-SEQUENCE...
             } else {
-
                 int idx = timeElapsed >= 0 ? (int) (timeElapsed / targetDuration) : -1;
                 boolean hasAds = idx >= 0 && idx < timelineSegments.size();
-
                 if (hasAds) {
                     TimelineSegment segment = timelineSegments.get(idx);
                     if (segment.startsAd()) {
@@ -82,10 +92,19 @@ public class AdSplicer {
                     result.add(line);
                 }
                 timeElapsed = -1;
+                segmentSeen+=1;
             }
 
         }
         return result;
+    }
+
+    private AdBreakRequest makeRequest(String channel, double breakSeconds, UUID viewerId,
+                                       int mediaSequence, int segmentsSeen,
+                                       double elapsed, int targetDuration) {
+        long passed = Math.round(elapsed / targetDuration);   // round, não (int)
+        long breakId = mediaSequence + segmentsSeen - passed;
+        return new AdBreakRequest(channel, breakSeconds, viewerId, String.valueOf(breakId));
     }
 
 

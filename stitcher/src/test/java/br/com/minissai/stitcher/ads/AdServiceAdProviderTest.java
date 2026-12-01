@@ -11,6 +11,7 @@ import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,8 +33,8 @@ class AdServiceAdProviderTest {
 
     private final Ad fixo = new Ad("fixo", List.of(new AdSegment("ads/fixo.ts", 4)));
     private final AtomicReference<Double> duracaoRecebidaPeloFallback = new AtomicReference<>();
-    private final AdProvider fallback = (channel, breakSeconds) -> {
-        duracaoRecebidaPeloFallback.set(breakSeconds);
+    private final AdProvider fallback = (request) -> {
+        duracaoRecebidaPeloFallback.set(request.breakSeconds());
         return List.of(fixo);
     };
 
@@ -53,7 +54,7 @@ class AdServiceAdProviderTest {
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(JSON, MediaType.APPLICATION_JSON));
 
-        List<Ad> ads = provider.adsFor("canal", 32);
+        List<Ad> ads = provider.adsFor(new AdBreakRequest("canal", 32, getUUID(), "break"));
 
         assertThat(ads).hasSize(1);
         assertThat(ads.get(0).id()).isEqualTo("ad1");
@@ -71,7 +72,7 @@ class AdServiceAdProviderTest {
         server.expect(requestTo("http://ads.test/ads?channel=canal&maxDuration=" + esperadoNaUrl))
                 .andRespond(withSuccess(JSON, MediaType.APPLICATION_JSON));
 
-        provider.adsFor("canal", breakSeconds);
+        provider.adsFor(new AdBreakRequest("canal", breakSeconds, getUUID(), "break"));
 
         server.verify();
     }
@@ -80,7 +81,7 @@ class AdServiceAdProviderTest {
     void usaFallbackQuandoOAdServiceDaErro() {
         server.expect(requestTo(containsString("/ads"))).andRespond(withServerError());
 
-        assertThat(provider.adsFor("canal", 32)).containsExactly(fixo);
+        assertThat(provider.adsFor(new AdBreakRequest("canal", 32, getUUID(), "break"))).containsExactly(fixo);
     }
 
     @Test
@@ -88,7 +89,7 @@ class AdServiceAdProviderTest {
         server.expect(requestTo(containsString("/ads")))
                 .andRespond(withException(new IOException("timeout")));
 
-        assertThat(provider.adsFor("canal", 32)).containsExactly(fixo);
+        assertThat(provider.adsFor(new AdBreakRequest("canal", 32, getUUID() , "break"))).containsExactly(fixo);
     }
 
     @Test
@@ -96,15 +97,19 @@ class AdServiceAdProviderTest {
         server.expect(requestTo(containsString("/ads")))
                 .andRespond(withSuccess("{\"totalDuration\":0.0,\"ads\":[]}", MediaType.APPLICATION_JSON));
 
-        assertThat(provider.adsFor("canal", 32)).containsExactly(fixo);
+        assertThat(provider.adsFor(new AdBreakRequest("canal", 32, getUUID(), "break"))).containsExactly(fixo);
     }
 
     @Test
     void repassaADuracaoDoIntervaloParaOFallback() {
         server.expect(requestTo(containsString("/ads"))).andRespond(withServerError());
 
-        provider.adsFor("canal", 240);
+        provider.adsFor(new AdBreakRequest("canal", 240, getUUID(), "break"));
 
         assertThat(duracaoRecebidaPeloFallback.get()).isEqualTo(240.0);
+    }
+
+    private UUID getUUID() {
+        return UUID.randomUUID();
     }
 }

@@ -26,7 +26,7 @@ public class FixedAdProvider implements AdProvider {
     }
 
     // O canal ainda não é usado: o ADS real vai decidir por canal e sessão.
-    public List<Ad> adsFor(String channel, double breakSeconds) {
+    public List<Ad> adsFor(AdBreakRequest request) {
         return AD_IDS.stream().map(this::buildAd).toList();
     }
 

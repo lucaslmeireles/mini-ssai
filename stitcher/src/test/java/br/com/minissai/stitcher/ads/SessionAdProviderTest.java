@@ -1,6 +1,7 @@
 package br.com.minissai.stitcher.ads;
 
 import com.github.benmanes.caffeine.cache.Ticker;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -36,12 +37,11 @@ public class SessionAdProviderTest {
     private final AtomicLong agora = new AtomicLong();
     private final Ticker ticker = agora::get;
 
-    private MockRestServiceServer server;
     private SessionAdProvider provider;
 
     @BeforeEach
     void setUp() {
-        provider = new SessionAdProvider(delegado, ticker);
+        provider = new SessionAdProvider(delegado, ticker, new SimpleMeterRegistry());
     }
 
 
@@ -55,14 +55,14 @@ public class SessionAdProviderTest {
         provider.adsFor(new AdBreakRequest("canal", 32, viewerId, "654897"));
         provider.adsFor(new AdBreakRequest("canal", 32, viewerId, "654897"));
         assertThat(chamadas.get()).isEqualTo(1);
-    };
+    }
 
     @Test
     void espectadoresDiferentesConsultamSeparadamente(){
         provider.adsFor(new AdBreakRequest("canal", 32, getUUID(), "654897"));
         provider.adsFor(new AdBreakRequest("canal", 32, getUUID(), "654897"));
         assertThat(chamadas.get()).isEqualTo(2);
-    };
+    }
 
     @Test
     void entradaExpiradaConsultaODelegadoDeNovo() {
@@ -88,7 +88,7 @@ public class SessionAdProviderTest {
             }
             return List.of(fixo);
         };
-        SessionAdProvider provider = new SessionAdProvider(falhaNaPrimeira, ticker);
+        SessionAdProvider provider = new SessionAdProvider(falhaNaPrimeira, ticker, new SimpleMeterRegistry());
         AdBreakRequest request = request(getUUID(), "canal", "12354");
 
         assertThatThrownBy(() -> provider.adsFor(request))
@@ -112,7 +112,7 @@ public class SessionAdProviderTest {
             }
             return List.of(fixo);
         };
-        SessionAdProvider provider = new SessionAdProvider(lento, ticker);
+        SessionAdProvider provider = new SessionAdProvider(lento, ticker, new SimpleMeterRegistry());
         AdBreakRequest request = request(viewerId, "canal", "12365");
 
         ExecutorService executor = Executors.newFixedThreadPool(threads);
@@ -159,7 +159,7 @@ public class SessionAdProviderTest {
             server.expect(ExpectedCount.once(), anything()).andRespond(withServerError());
 
             SessionAdProvider provider =
-                    new SessionAdProvider(new AdServiceAdProvider(builder.build(), fallback));
+                    new SessionAdProvider(new AdServiceAdProvider(builder.build(), fallback, new SimpleMeterRegistry()), new SimpleMeterRegistry());
             AdBreakRequest request = request(getUUID(), "canal", "32165");
 
             List<Ad> primeira = provider.adsFor(request);

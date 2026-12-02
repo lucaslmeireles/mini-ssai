@@ -1,5 +1,6 @@
 package br.com.minissai.stitcher.ads;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,7 +46,7 @@ class AdServiceAdProviderTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder().baseUrl("http://ads.test");
         server = MockRestServiceServer.bindTo(builder).build();
-        provider = new AdServiceAdProvider(builder.build(), fallback);
+        provider = new AdServiceAdProvider(builder.build(), fallback, new SimpleMeterRegistry());
     }
 
     @Test

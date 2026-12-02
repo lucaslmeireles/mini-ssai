@@ -4,6 +4,8 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.LoadingCache;
 import com.github.benmanes.caffeine.cache.Ticker;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Primary;
@@ -23,17 +25,20 @@ public class SessionAdProvider implements  AdProvider{
     private final Cache<String, List<Ad>> cache;
 
     @Autowired
-    public SessionAdProvider(@Qualifier("adServiceAdProvider") AdProvider adServiceAdProvider) {
-        this(adServiceAdProvider, Ticker.systemTicker());
+    public SessionAdProvider(@Qualifier("adServiceAdProvider") AdProvider adServiceAdProvider, MeterRegistry registry) {
+        this(adServiceAdProvider, Ticker.systemTicker(), registry);
     }
 
-    SessionAdProvider(AdProvider delegate, Ticker ticker) {
+    SessionAdProvider(AdProvider delegate, Ticker ticker, MeterRegistry registry) {
         this.delegate = delegate;
         this.cache = Caffeine.newBuilder()
                 .maximumSize(1000)
-                .expireAfterWrite(TTL)
+                .expireAfterAccess(TTL)
                 .ticker(ticker)
+                .recordStats()
                 .build();
+
+        CaffeineCacheMetrics.monitor(registry, this.cache, "session-ads");
     }
 
 

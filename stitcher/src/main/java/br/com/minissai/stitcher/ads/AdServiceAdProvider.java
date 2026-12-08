@@ -7,7 +7,6 @@ import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -57,7 +56,7 @@ public class AdServiceAdProvider implements AdProvider{
             if (isTimeout(e)) {
                 reason = "timeout";
             }
-            log.warn("AdService indisponível para o canal {}, usando fallback: {}", request.channel(), e.getMessage());
+            log.warn("AdService indisponível para o canal {}, usando fallback: {}", request.channel(), e.getMostSpecificCause().toString());
         } finally {
             sample.stop(registry.timer("ad.service.call", "outcome", outcome));
         }

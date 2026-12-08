@@ -2,6 +2,7 @@ package br.com.minissai.stitcher;
 
 import br.com.minissai.stitcher.manifest.ManifestService;
 import br.com.minissai.stitcher.web.StitcherController;
+import org.apache.coyote.BadRequestException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
@@ -61,5 +62,16 @@ public class StitcherControllerTest {
                 mockMvc.perform(get("/live/canal/manifest.m3u8").param("viewerId", viewerId.toString())))
                 .hasCauseInstanceOf(IllegalStateException.class);
         assertThat(MDC.get("viewerId")).isEqualTo(null);
+    }
+
+    @Test
+    void semViewerIdDevolve400() throws  Exception{
+        mockMvc.perform(get("/live/canal/manifest.m3u8")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void viewerIdForaDoFormatoUuidDevolve400() throws Exception {
+        mockMvc.perform(get("/live/canal/manifest.m3u8").param("viewerId", "NÃOÉUMUUUID")).andExpect(status().isBadRequest());
+
     }
 }

@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 
 
@@ -349,6 +350,75 @@ class AdSplicerTest {
 
         splicer.splice(manifest, gravador, "canal1", viewerId);
         assertThat(requests.get(0).breakId()).isEqualTo("102");
+    }
+
+    @Test
+    void breakIdMudaEntreDoisIntervalosDoMesmoManifesto() {
+
+        List<String> manifest = List.of(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                "#EXT-X-MEDIA-SEQUENCE:100",
+                "#EXT-X-CUE-OUT:DURATION=8",
+                "#EXTINF:4.000000,",
+                "seg100.ts",
+                "#EXT-X-CUE-OUT-CONT:4.0/8.0",
+                "#EXTINF:4.000000,",
+                "seg101.ts",
+                "#EXT-X-CUE-IN",
+                "#EXTINF:4.000000,",
+                "seg102.ts",
+                "#EXT-X-CUE-OUT:DURATION=8",
+                "#EXTINF:4.000000,",
+                "seg103.ts",
+                "#EXT-X-CUE-OUT-CONT:4.0/8.0",
+                "#EXTINF:4.000000,",
+                "seg104.ts");
+
+        splicer.splice(manifest, gravador, "canal1", viewerId);
+        assertThat(requests.get(0).breakId()).isEqualTo("100");
+        assertThat(requests.get(1).breakId()).isEqualTo("103");
+
+
+    }
+
+    @Test
+    void semMediaSequenceUsaZeroComoBase() {
+        List<String> manifest = List.of(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                "#EXT-X-CUE-OUT:DURATION=8",
+                "#EXTINF:4.000000,",
+                "seg100.ts",
+                "#EXT-X-CUE-OUT-CONT:4.0/8.0",
+                "#EXTINF:4.000000,",
+                "seg101.ts"
+                );
+
+        splicer.splice(manifest, gravador, "canal1", viewerId);
+        assertThat(requests.get(0).breakId()).isEqualTo("0");
+    }
+
+    @Test
+    void breakIdArredondaOTempoDecorridoEmVezDeTruncar() {
+        List<String> manifest = List.of(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                "#EXT-X-MEDIA-SEQUENCE:100",
+                "#EXT-X-CUE-OUT:DURATION=8",
+                "#EXTINF:3.500000,",
+                "seg100.ts",
+                "#EXT-X-CUE-OUT-CONT:3.5/8.0",
+                "#EXTINF:3.500000,",
+                "seg101.ts"
+        );
+        splicer.splice(manifest, gravador, "canal1", viewerId);
+        assertThat(requests.get(0).breakId()).isEqualTo("100");
+    }
+
+    @Test
+    void breakIdDoCueOutNaoDependeDoTargetDuration() {
+
     }
 
     private List<Ad> createAds(int qtd_ads) {

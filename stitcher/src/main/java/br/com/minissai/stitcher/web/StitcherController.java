@@ -21,7 +21,7 @@ public class StitcherController {
         this.manifestService = manifestService;
     }
     @GetMapping("/live/{channel}/manifest.m3u8")
-    public ResponseEntity<String> getManifest(@PathVariable("channel") String channel, @RequestParam("viewerId") UUID viewerId) {
+    public ResponseEntity<String> getManifest(@PathVariable("channel") String channel, @RequestParam(value = "viewerId", required = true) UUID viewerId) {
         try (MDC.MDCCloseable ignored = MDC.putCloseable("viewerId", viewerId.toString())) {
             String manifest = manifestService.stitchManifest(channel, viewerId);
             return ResponseEntity.ok()

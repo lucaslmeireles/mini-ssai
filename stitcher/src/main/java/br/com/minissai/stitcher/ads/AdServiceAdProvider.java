@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.net.SocketTimeoutException;
+import java.net.http.HttpTimeoutException;
 import java.util.List;
 
 
@@ -19,6 +21,7 @@ import java.util.List;
 public class AdServiceAdProvider implements AdProvider{
 
     private static final Logger log = LoggerFactory.getLogger(AdServiceAdProvider.class);
+    private static final List<String> FALLBACK_REASONS = List.of("error", "timeout", "empty");
 
     private final RestClient client;
     private final AdProvider fallback;
@@ -27,10 +30,14 @@ public class AdServiceAdProvider implements AdProvider{
         this.client = client;
         this.fallback = fallback;
         this.registry = registry;
+        FALLBACK_REASONS.forEach(r -> this.registry.counter("ad.service.fallback", "reason", r));
     }
 
     public List<Ad> adsFor(AdBreakRequest request) {
         Timer.Sample sample = Timer.start(registry);
+        String outcome = "error";
+        String reason = "error";
+        List<Ad> ads = null;
         try {
             AdResponse response = client.get()
                     .uri("/ads?channel={c}&maxDuration={d}",request.channel(),request.breakSeconds())
@@ -38,21 +45,36 @@ public class AdServiceAdProvider implements AdProvider{
                     .body(AdResponse.class);
 
             if (response == null || response.ads() == null || response.ads().isEmpty()) {
-                log.warn("AdService indisponível para o canal {}, usando fallback: {}", request.channel(), "serviço não retornou");
-
-                sample.stop(registry.timer("ad.service.call", "outcome", "empty"));
-                registry.counter("ad.service.fallback", "reason", "empty").increment();
-                return  fallback.adsFor(request);
+                log.warn("AdService para o canal {}, usando fallback: {}", request.channel(), "serviço não retornou");
+                outcome = "empty";
+                reason = "empty";
+            } else {
+                log.info("AdService devolveu {} anúncio(s) para o canal {}", response.ads().size(), request.channel());
+                outcome = "success";
+                ads =  response.ads();
             }
-            log.info("AdService devolveu {} anúncio(s) para o canal {}", response.ads().size(), request.channel());
-            sample.stop(registry.timer("ad.service.call", "outcome", "success"));
-            return response.ads();
         } catch (RestClientException e) {
+            if (isTimeout(e)) {
+                reason = "timeout";
+            }
             log.warn("AdService indisponível para o canal {}, usando fallback: {}", request.channel(), e.getMessage());
-            sample.stop(registry.timer("ad.service.call", "outcome", "error"));
-            registry.counter("ad.service.fallback", "reason", "error").increment();
-            return fallback.adsFor(request);
+        } finally {
+            sample.stop(registry.timer("ad.service.call", "outcome", outcome));
         }
+
+        if (ads != null) {
+            return ads;
+        }
+        registry.counter("ad.service.fallback", "reason", reason).increment();
+        return fallback.adsFor(request);
     }
 
+    private static boolean isTimeout(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof HttpTimeoutException || t instanceof SocketTimeoutException) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

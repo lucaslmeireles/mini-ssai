@@ -5,6 +5,8 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -19,6 +21,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -45,7 +48,7 @@ public class SessionAdProviderTest {
     }
 
 
-    private AdBreakRequest request(UUID viewerId, String channel, String breakId) {
+    private static AdBreakRequest request(UUID viewerId, String channel, String breakId) {
         return new AdBreakRequest(channel, 32, viewerId, breakId);
     }
 
@@ -79,6 +82,30 @@ public class SessionAdProviderTest {
         provider.adsFor(request);
         assertThat(chamadas.get()).isEqualTo(2);                // consultou de novo
     }
+
+    @Test
+    void canaisDiferentesConsultamSeparadamente() {
+        UUID viewerId = getUUID();
+        AdBreakRequest request1 = request(viewerId, "canal", "1354");
+        AdBreakRequest request2 = request(viewerId, "canal2", "1354");
+
+        provider.adsFor(request1);
+        provider.adsFor(request2);
+        assertThat(chamadas.get()).isEqualTo(2);
+    }
+
+    @Test
+    void intervalosDiferentesConsultamSeparadamente() {
+        UUID viewerId = getUUID();
+        AdBreakRequest request1 = request(viewerId, "canal", "1354");
+        AdBreakRequest request2 = request(viewerId, "canal2", "1356");
+
+        provider.adsFor(request1);
+        provider.adsFor(request2);
+        assertThat(chamadas.get()).isEqualTo(2);
+
+    }
+
 
     @Test
     void falhaDoDelegadoNaoFicaGuardadaNoCache() {
@@ -172,7 +199,7 @@ public class SessionAdProviderTest {
         }
     }
 
-    private UUID getUUID() {
+    private static UUID getUUID() {
         return UUID.randomUUID();
     }
 }

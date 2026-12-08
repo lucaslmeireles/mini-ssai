@@ -11,14 +11,15 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
+import java.net.http.HttpTimeoutException;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -41,12 +42,12 @@ class AdServiceAdProviderTest {
 
     private MockRestServiceServer server;
     private AdServiceAdProvider provider;
-
+    private  SimpleMeterRegistry registry = new SimpleMeterRegistry();
     @BeforeEach
     void setUp() {
         RestClient.Builder builder = RestClient.builder().baseUrl("http://ads.test");
         server = MockRestServiceServer.bindTo(builder).build();
-        provider = new AdServiceAdProvider(builder.build(), fallback, new SimpleMeterRegistry());
+        provider = new AdServiceAdProvider(builder.build(), fallback,registry);
     }
 
     @Test
@@ -108,6 +109,61 @@ class AdServiceAdProviderTest {
         provider.adsFor(new AdBreakRequest("canal", 240, getUUID(), "break"));
 
         assertThat(duracaoRecebidaPeloFallback.get()).isEqualTo(240.0);
+    }
+
+    @Test
+    void chamadaBemSucedidaRegistraTimerSuccessENaoIncrementaFallback(){
+        server.expect(requestTo("http://ads.test/ads?channel=canal&maxDuration=32.0"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(JSON, MediaType.APPLICATION_JSON));
+        provider.adsFor(new AdBreakRequest("canal", 32, getUUID(), "break"));
+        assertThat(registry.get("ad.service.call").tag("outcome", "success").timer().count()).isEqualTo(1);
+        assertThat(registry.find("ad.service.fallback").tag("reason", "error").counter()).isNull();
+    }
+
+    @Test
+    void erroDoAdServiceIncrementaFallbackComReasonErrorERegistraTimerComOutcomeError() {
+        server.expect(anything()).andRespond(withServerError());
+        provider.adsFor(new AdBreakRequest("canal", 32, getUUID(), "break"));
+        assertThat(registry.get("ad.service.call").tag("outcome", "error").timer().count()).isEqualTo(1);
+        assertThat(registry.get("ad.service.fallback").tag("reason", "error").counter().count()).isEqualTo(1);
+    }
+
+    @Test
+    void timeoutDoAdServiceIncrementaFallbackComReasonTimeout() {
+        server.expect(anything()).andRespond(request -> {
+            throw new IOException("HTTP request timed out",
+                    new HttpTimeoutException("request timed out"));
+        });
+
+        provider.adsFor(new AdBreakRequest("canal", 32, getUUID(), "break"));
+
+        assertThat(registry.get("ad.service.fallback").tag("reason", "timeout").counter().count())
+                .isEqualTo(1.0);
+    }
+
+
+    @Test
+    void respostaSemAnunciosIncrementaFallbackComReasonEmptyERegistraTimerComOutcomeEmpty() {
+        server.expect(requestTo("http://ads.test/ads?channel=canal&maxDuration=32.0")).andRespond(withSuccess("{\"ads\":[]}", MediaType.APPLICATION_JSON));
+        provider.adsFor(new AdBreakRequest("canal", 32, getUUID(), "break"));
+        assertThat(registry.get("ad.service.call").tag("outcome", "empty").timer().count()).isEqualTo(1);
+        assertThat(registry.get("ad.service.fallback").tag("reason", "empty").counter().count()).isEqualTo(1);
+    }
+
+    @Test
+    void excecaoInesperadaAindaRegistraOTimerComOutcomeError() {
+        server.expect(anything()).andRespond(request -> {
+            throw new IllegalStateException("KABOOM");
+        });
+
+        assertThatThrownBy(() -> provider.adsFor(new AdBreakRequest("canal", 32, getUUID(), "break")))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(registry.get("ad.service.call").tag("outcome", "error").timer().count())
+                .isEqualTo(1);
+
+        assertThat(duracaoRecebidaPeloFallback.get()).isNull();
     }
 
     private UUID getUUID() {

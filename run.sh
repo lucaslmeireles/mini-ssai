@@ -152,6 +152,24 @@ stop_all() {
       echo "  [$name] já estava parado"
     fi
   done
+
+  # Garante a parada do FFmpeg, mesmo que o PID registrado tenha ficado inválido.
+  local ffmpeg_pids
+  ffmpeg_pids=$(pgrep -f '[f]fmpeg .*live/canal\.m3u8' || true)
+  if [[ -n "$ffmpeg_pids" ]]; then
+    kill -TERM $ffmpeg_pids 2>/dev/null || true
+    for ((i = 1; i <= 20; i++)); do
+      ffmpeg_pids=$(pgrep -f '[f]fmpeg .*live/canal\.m3u8' || true)
+      [[ -z "$ffmpeg_pids" ]] && break
+      sleep 0.25
+    done
+    ffmpeg_pids=$(pgrep -f '[f]fmpeg .*live/canal\.m3u8' || true)
+    if [[ -n "$ffmpeg_pids" ]]; then
+      kill -KILL $ffmpeg_pids 2>/dev/null || true
+    fi
+  fi
+  rm -f "$SERVE_DIR"/canal*.ts
+
   fuser -k "$STITCHER_PORT/tcp" "$AD_PORT/tcp" "$SERVE_PORT/tcp" 2>/dev/null || true
 }
 

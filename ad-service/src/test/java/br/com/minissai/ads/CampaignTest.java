@@ -36,7 +36,7 @@ class CampaignTest {
     @Test
     void canaisPermitidosImutavel() {
         var c = campaignComSegmentos(new AdSegment("a", 3.5), new AdSegment("b", 4));
-        assertThatThrownBy(() -> c.allowedChannels().add("Teste")).hasCauseInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> c.allowedChannels().add("Teste")).isInstanceOf(UnsupportedOperationException.class);
     }
 
 

@@ -246,6 +246,7 @@ public class JsonCampaignProviderTest {
 
     }
 
+
     @Test
     void ultimoSegmentoMaiorQueOTargetMaisATolerânciaFazAInicializacaoFalhar() {
         String json = """
@@ -422,6 +423,32 @@ public class JsonCampaignProviderTest {
                 .isInstanceOf(InvalidCatalogException.class)
                 .hasMessageContaining("Can not read catalog");
     }
+
+    @Test
+    void segmentoNuloFalhaNaIncializacao() {
+        String json = """
+                    [
+                      {
+                        "id": "camp1",
+                        "ad": { "id": "ad1", "company": "Empresa Exemplo" },
+                        "allowedChannels": ["canal1", "canal2"],
+                        "startDate": "2026-11-01T00:00:00",
+                        "endDate": "2026-12-31T23:59:59",
+                        "budget": 1000,
+                        "segments": [
+                          { "url": "http://localhost:8000/ads/ad1/ad1_0.ts", "duration": 4.0 },
+                          { "url": "http://localhost:8000/ads/ad1/ad1_1.ts", "duration": 4.0 },
+                          null
+                        ]
+                      }
+                    ]
+                """;
+        Resource resource = new ByteArrayResource(json.getBytes(StandardCharsets.UTF_8));
+        assertThatThrownBy(() -> new JsonCampaignProvider(resource, 4.0))
+                .isInstanceOf(InvalidCatalogException.class);
+
+    }
+
 
 
     private JsonCampaignProvider providerOf(String resourceName) {

@@ -118,7 +118,7 @@ class AdServiceAdProviderTest {
                 .andRespond(withSuccess(JSON, MediaType.APPLICATION_JSON));
         provider.adsFor(new AdBreakRequest("canal", 32, getUUID(), "break"));
         assertThat(registry.get("ad.service.call").tag("outcome", "success").timer().count()).isEqualTo(1);
-        assertThat(registry.find("ad.service.fallback").tag("reason", "error").counter()).isNull();
+        assertThat(registry.find("ad.service.fallback").tag("reason", "error").counter().count()).isEqualTo(0);
     }
 
     @Test

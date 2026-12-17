@@ -11,6 +11,7 @@ import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -35,6 +36,7 @@ public class SessionAdProviderTest {
     private final AtomicInteger chamadas = new AtomicInteger();
     private final AdProvider delegado = request -> {
         chamadas.incrementAndGet();
+
         return List.of(fixo);
     };
     private final AtomicLong agora = new AtomicLong();
@@ -78,7 +80,7 @@ public class SessionAdProviderTest {
         provider.adsFor(request);
         assertThat(chamadas.get()).isEqualTo(1);                // ainda reaproveita
 
-        agora.addAndGet(2);                                     // passou da validade
+        agora.addAndGet(Duration.ofMinutes(2).toNanos() + 1);                                     // passou da validade
         provider.adsFor(request);
         assertThat(chamadas.get()).isEqualTo(2);                // consultou de novo
     }

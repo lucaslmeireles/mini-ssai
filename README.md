@@ -135,6 +135,33 @@ As métricas disponíveis no serviço do Stitcher são: `ad.service.call` (outco
 
 Cada log recebe, através do MDC, o viewerId da requisição, facilitando a observabilidade.
 
+## Testes
+
+Cada serviço tem a sua própria suíte. Para rodar os testes e gerar o relatório de cobertura, dentro da pasta de cada um:
+
+```bash
+./mvnw verify
+```
+
+O relatório do JaCoCo fica em `target/site/jacoco/index.html`.
+
+### O que está coberto
+
+- **AdSplicer:** a troca de segmentos por anúncios, com manifestos de entrada e saída em arquivos, os casos de borda dos intervalos (janela começando no meio, anúncios menores ou do tamanho do intervalo) e o cálculo do `breakId`.
+- **SessionAdProvider:** o cache por espectador e por intervalo, a expiração com um relógio falso, o fallback também ficando em cache, a falha que não fica guardada e várias threads pedindo o mesmo intervalo ao mesmo tempo.
+- **AdServiceAdProvider:** as métricas de tempo e de fallback para sucesso, erro, timeout e resposta vazia.
+- **Controller:** o `viewerId` no MDC durante a chamada e limpo depois (inclusive com exceção) e as respostas 400 para `viewerId` ausente ou inválido.
+- **Catálogo:** a validação estrita (campo desconhecido, segmentos fora do tamanho esperado, segmento nulo), que impede o serviço de subir com um catálogo inválido.
+
+### Cobertura
+
+| Serviço | Instruções | Branches |
+|---|---|---|
+| Stitcher | 89% | 89% |
+| AdService | 99% | 90% |
+
+O que sobra sem cobertura é, em grande parte, a classe `main` de cada serviço e alguns ramos de tratamento de erro.
+
 ## Testes de carga
 
 ### Ambiente
@@ -200,7 +227,7 @@ Outra limitação é que, por simplicidade, decidi não implementar um codificad
 
 ## Roadmap
 
-- Adicionar o DISCONTINUITY-SEQUENCE: passo importante para garantir que, caso um player entre no meio de um anúncio, a troca ocorra de maneira suave e sem travamentos. De acordo com a [norma RFC 8216](https://www.rfc-editor.org/rfc/rfc8216#section-4.3.3.3), a tag `#EXT-X-DISCONTINUITY-SEQUENCE` serve para ajudar a sincronizar a live entre diferentes renderizações de uma mesma stream que possuem `EXT-X-DISCONTINUITY`. A tag #EXT-X-DISCONTINUITY-SEQUENCE informa ao player quantas descontinuidades já saíram do começo da janela. Como o Stitcher insere #EXT-X-DISCONTINUITY nas emendas, ele precisa incrementar esse número quando uma emenda deixa de aparecer no manifesto, senão o player pode se perder ao entrar no meio de um anúncio.
+- Adicionar o DISCONTINUITY-SEQUENCE: A tag #EXT-X-DISCONTINUITY-SEQUENCE informa ao player quantas descontinuidades já saíram do começo da janela. Como o Stitcher insere #EXT-X-DISCONTINUITY nas emendas, ele precisa incrementar esse número quando uma emenda deixa de aparecer no manifesto, senão o player pode se perder ao entrar no meio de um anúncio.
 - AdScorer e PriorityScorer: implementar novos scores para selecionar anúncios mais personalizados ao cliente.
 - Adicionar um pequeno modelo de regressão logística usando ONNX para aprimorar a seleção de anúncios.
 - Adicionar rastreio de eventos: qual usuário viu até o final o anúncio e qual saiu no meio.

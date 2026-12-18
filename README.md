@@ -53,6 +53,16 @@ sequenceDiagram
 
 ## Como rodar
 
+### Docker
+Você pode rodar o projeto usando o Docker.
+
+```bash
+git clone https://github.com/lucaslmeireles/mini-ssai.git
+docker compose up
+```
+
+Acesse `http://localhost:8000/player.html`
+
 ### Pré-requisitos
 
 Java 21, Maven, Python e FFmpeg.

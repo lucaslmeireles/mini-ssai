@@ -1,0 +1,43 @@
+services:
+  origin:
+    image: python:3-slim
+    command: python -m http.server 8000 --directory /live
+    volumes:
+      - ./live:/live
+      - ./live/ads:/ads
+    ports:
+      - "8000:8000"
+
+  ffmpeg:
+    build: ./ffmpeg
+    user: "${UID}:${GID}"
+    volumes:
+      - ./live:/live
+    restart: unless-stopped
+    command: >
+      ffmpeg -re
+      -f lavfi -i "testsrc=size=1280x720:rate=25"
+      -f lavfi -i "sine=frequency=440:sample_rate=48000"
+      -vf format=yuv420p
+      -c:v libx264 -preset veryfast -g 50 -sc_threshold 0
+      -c:a aac -b:a 128k
+      -f hls -hls_time 4 -hls_list_size 6
+      -hls_flags delete_segments
+      /live/canal.m3u8
+
+  ad-service:
+    build: ./ad-service
+    ports:
+      - "8081:8081"
+
+  stitcher:
+    build: ./stitcher
+    environment:
+      STITCHER_ORIGIN_URL: http://origin:8000   # como o Stitcher vê a origem
+      STITCHER_PUBLIC_ORIGIN_URL: http://localhost:8000/     # como o PLAYER vê a origem
+      STITCHER_AD_SERVICE_URL: http://ad-service:8081
+    ports:
+      - "8080:8080"
+    depends_on:
+      - origin
+      - ad-service

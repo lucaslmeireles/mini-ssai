@@ -416,10 +416,7 @@ class AdSplicerTest {
         assertThat(requests.get(0).breakId()).isEqualTo("100");
     }
 
-    @Test
-    void breakIdDoCueOutNaoDependeDoTargetDuration() {
 
-    }
 
     private List<Ad> createAds(int qtd_ads) {
         List<Ad> ads = new ArrayList<>();

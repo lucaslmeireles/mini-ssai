@@ -9,7 +9,7 @@ import java.util.List;
 @Component
 public class SegmentUrlRewriter {
     private final String originUrl;
-    public SegmentUrlRewriter(@Value("${stitcher.origin-url}") String originUrl) {
+    public SegmentUrlRewriter(@Value("${stitcher.public.origin-url}") String originUrl) {
         this.originUrl = originUrl;
     }
 
@@ -19,6 +19,9 @@ public class SegmentUrlRewriter {
         }
         if (segment.startsWith("http://") || segment.startsWith("https://")) {
             return segment;
+        }
+        if (segment.startsWith("/")) {
+            segment = segment.replaceFirst("^/+", "");
         }
         String prefixUrl = originUrl.endsWith("/")
                 ? originUrl.substring(0, originUrl.length() - 1)

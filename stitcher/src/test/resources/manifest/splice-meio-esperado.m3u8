@@ -3,11 +3,11 @@
 #EXT-X-TARGETDURATION:4
 #EXT-X-MEDIA-SEQUENCE:125
 #EXTINF:4.000000,
-http://localhost:8000/ads/ad2/ad2_1.ts
+ads/ad2/ad2_1.ts
 #EXTINF:4.000000,
-http://localhost:8000/ads/ad2/ad2_2.ts
+ads/ad2/ad2_2.ts
 #EXTINF:4.000000,
-http://localhost:8000/ads/ad2/ad2_3.ts
+ads/ad2/ad2_3.ts
 #EXT-X-DISCONTINUITY
 #EXTINF:4.000000,
 canal128.ts

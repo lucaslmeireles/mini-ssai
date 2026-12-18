@@ -81,7 +81,8 @@ Acesse `http://localhost:8000/player.html`
 
 **Stitcher**
 
-- `stitcher.origin-url`: URL do manifesto da origem
+- `stitcher.origin-url`: URL do serviço da origem
+- `stitcher.public.origin-url`: URL do manifesto da origem
 - `stitcher.ad-service.url`: URL do AdService
 - `stitcher.ad-service.timeout-ms`: timeout máximo entre Stitcher e AdService (padrão: 300)
 

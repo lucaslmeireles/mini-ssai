@@ -37,7 +37,8 @@ public class FixedAdProvider implements AdProvider {
         return new Ad(id, segments);
     }
 
+    //TODO MUDEI AQUI, VAMOS REVISITAR
     private String segmentUrl(String adId, int index) {
-        return originUrl + "/ads/" + adId + "/" + adId + "_" + index + ".ts";
+        return "ads/" + adId + "/" + adId + "_" + index + ".ts";
     }
 }

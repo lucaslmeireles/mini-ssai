@@ -6,10 +6,7 @@ import br.com.minissai.stitcher.ads.TimelineSegment;
 import br.com.minissai.stitcher.ads.TimelineService;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.UUID;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -23,18 +20,24 @@ public class AdSplicer {
             Pattern.compile("#EXT-X-CUE-OUT:DURATION=(\\d+(?:\\.\\d+)?)");
 
     private final TimelineService timelineService;
+    private final DiscontinuityTracker tracker;
 
-    public AdSplicer(TimelineService timelineService) {
+    public AdSplicer(TimelineService timelineService, DiscontinuityTracker tracker) {
         this.timelineService = timelineService;
+        this.tracker = tracker;
     }
 
     public List<String> splice(List<String> manifest, AdProvider provider, String channel, UUID viewerId) {
         int targetDuration = 0;
         int mediaSequence = 0;
         int segmentSeen = 0;
+        int discontinuityLineId = 0;
+        int discontinuitySequence = 0;
+        Set<Integer> stitches = new HashSet<>();
         boolean afterAd = false;
         boolean fetchedAdProvider = false;
         double timeElapsed = -1;
+        Set<Integer> window = Set.of();
         String extinfLine = "";
         List<TimelineSegment> timelineSegments = new ArrayList<>();
 
@@ -51,7 +54,12 @@ public class AdSplicer {
                 String mediaSequenceStr = line.replace("#EXT-X-MEDIA-SEQUENCE:", "").strip();
                 mediaSequence = Integer.parseInt(mediaSequenceStr);
                 result.add(line);
+                discontinuityLineId = result.size();
+                window = this.tracker.getWindow(viewerId, channel);
 
+            } else if (line.startsWith("#EXT-X-DISCONTINUITY-SEQUENCE:")) {
+                String discontinuitySequenceStr = line.replace("#EXT-X-DISCONTINUITY-SEQUENCE:", "").strip();
+                discontinuitySequence = Integer.parseInt(discontinuitySequenceStr);
             } else if (mDuration.matches()) {
                 double adBreakTime = Double.parseDouble(mDuration.group(1));
                 timelineSegments = timelineService.createAdBreak(provider.adsFor(makeRequest(channel, adBreakTime, viewerId, mediaSequence, segmentSeen, timeElapsed, targetDuration)));
@@ -79,13 +87,17 @@ public class AdSplicer {
                     TimelineSegment segment = timelineSegments.get(idx);
                     if (segment.startsAd()) {
                         result.add("#EXT-X-DISCONTINUITY");
+                        stitches.add(segmentSeen + mediaSequence);
                     }
                     result.add("#EXTINF:" + String.format(Locale.ROOT, "%.6f", segment.segment().duration()) + ",");
                     result.add(segment.segment().url());
                     afterAd = true;
+
                 } else {
-                    if (afterAd) {
+                    
+                    if (afterAd || window.contains(mediaSequence+segmentSeen)) {
                         result.add("#EXT-X-DISCONTINUITY");
+                        stitches.add(segmentSeen + mediaSequence);
                         afterAd = false;
                     }
                     result.add(extinfLine);
@@ -93,9 +105,19 @@ public class AdSplicer {
                 }
                 timeElapsed = -1;
                 segmentSeen+=1;
+
             }
 
         }
+        if (discontinuityLineId > 0) {
+            String line;
+            int discontinuitySequenceFromCache = registerAndCountPassed(viewerId, channel, mediaSequence, stitches);
+
+            line = String.format("#EXT-X-DISCONTINUITY-SEQUENCE:%d", discontinuitySequence + discontinuitySequenceFromCache);
+
+            result.add(discontinuityLineId, line);
+        }
+
         return result;
     }
 
@@ -107,5 +129,9 @@ public class AdSplicer {
         return new AdBreakRequest(channel, breakSeconds, viewerId, String.valueOf(breakId));
     }
 
+    private int registerAndCountPassed(UUID viewerId, String channel, int mediaSequence, Set<Integer> stitches) {
+         return this.tracker.getDiscontinuitySequenceFor(viewerId, channel, mediaSequence, stitches).passed();
+
+    }
 
 }

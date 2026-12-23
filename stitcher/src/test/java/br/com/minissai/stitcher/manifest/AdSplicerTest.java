@@ -2,6 +2,7 @@ package br.com.minissai.stitcher.manifest;
 
 
 import br.com.minissai.stitcher.ads.*;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -15,9 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
-
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,7 +28,7 @@ class AdSplicerTest {
     private static final double SEGMENT_SECONDS = 4.0;
     private static final int SEGMENTS_PER_AD = 4; // 4 x 4 s = 16 s por anúncio
     private final UUID viewerId = UUID.randomUUID();
-    private final AdSplicer splicer = new AdSplicer(new TimelineService());
+    private final AdSplicer splicer = new AdSplicer(new TimelineService(), new DiscontinuityTracker(new SimpleMeterRegistry()));
     private final AdProvider provider = new FixedAdProvider("http://localhost:8000/");
     private final List<AdBreakRequest> requests = new ArrayList<>();
     private final AdProvider gravador = request -> {
@@ -66,6 +65,7 @@ class AdSplicerTest {
                 "#EXT-X-VERSION:3",
                 "#EXT-X-TARGETDURATION:4",
                 "#EXT-X-MEDIA-SEQUENCE:140",
+                "#EXT-X-DISCONTINUITY-SEQUENCE:0",
                 "#EXTINF:4.000000,",
                 "canal140.ts",
                 "#EXTINF:4.000000,",
@@ -116,6 +116,7 @@ class AdSplicerTest {
                 "#EXTM3U",
                 "#EXT-X-TARGETDURATION:4",
                 "#EXT-X-MEDIA-SEQUENCE:100",
+                "#EXT-X-DISCONTINUITY-SEQUENCE:0",
                 "#EXT-X-CUE-OUT-CONT:8.0/32.0",
                 "#EXTINF:4.000000,",
                 "seg102.ts",
@@ -163,6 +164,7 @@ class AdSplicerTest {
                 "#EXTM3U",
                 "#EXT-X-TARGETDURATION:4",
                 "#EXT-X-MEDIA-SEQUENCE:100",
+                "#EXT-X-DISCONTINUITY-SEQUENCE:0",
                 "#EXTINF:4.000000,",
                 "http://localhost:8000/ads/ad1/ad1_2.ts",
                 "#EXTINF:4.000000,",
@@ -195,6 +197,7 @@ class AdSplicerTest {
                 "#EXTM3U",
                 "#EXT-X-TARGETDURATION:4",
                 "#EXT-X-MEDIA-SEQUENCE:100",
+                "#EXT-X-DISCONTINUITY-SEQUENCE:0",
                 "#EXT-X-DISCONTINUITY",
                 "#EXTINF:4.000000,",
                 "http://localhost:8000/ads/ad1/ad1_0.ts",
@@ -314,6 +317,7 @@ class AdSplicerTest {
                 "#EXTM3U",
                 "#EXT-X-TARGETDURATION:4",
                 "#EXT-X-MEDIA-SEQUENCE:100",
+                "#EXT-X-DISCONTINUITY-SEQUENCE:0",
                 "#EXTINF:4.000000,",
                 "seg100.ts",
                 "#EXTINF:4.000000,",
@@ -416,6 +420,125 @@ class AdSplicerTest {
         assertThat(requests.get(0).breakId()).isEqualTo("100");
     }
 
+
+    @Test
+    void discontinuityDaVoltaPermaneceAteOSegmentoSairDaJanela() {
+        // 1: o último segmento do anúncio ainda está na janela
+        List<String> primeira = splicer.splice(List.of(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                "#EXT-X-MEDIA-SEQUENCE:101",
+                "#EXT-X-CUE-OUT-CONT:4.0/8.0",
+                "#EXTINF:4.000000,",
+                "seg101.ts",
+                "#EXT-X-CUE-IN",
+                "#EXTINF:4.000000,",
+                "seg102.ts"), gravador, "canal1", viewerId);
+
+        assertThat(primeira).containsSubsequence(
+                "#EXT-X-DISCONTINUITY-SEQUENCE:0",
+                "#EXT-X-DISCONTINUITY",
+                "seg102.ts");
+
+        // 2: o anúncio saiu, mas a marca do seg102 continua
+        List<String> segunda = splicer.splice(List.of(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                "#EXT-X-MEDIA-SEQUENCE:102",
+                "#EXTINF:4.000000,",
+                "seg102.ts",
+                "#EXTINF:4.000000,",
+                "seg103.ts"), gravador, "canal1", viewerId);
+
+        assertThat(segunda).containsExactly(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                "#EXT-X-MEDIA-SEQUENCE:102",
+                "#EXT-X-DISCONTINUITY-SEQUENCE:0",
+                "#EXT-X-DISCONTINUITY",
+                "#EXTINF:4.000000,",
+                "seg102.ts",
+                "#EXTINF:4.000000,",
+                "seg103.ts");
+
+        // 3: o seg102 saiu, então a marca some e a sequência sobe
+        List<String> terceira = splicer.splice(List.of(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                "#EXT-X-MEDIA-SEQUENCE:103",
+                "#EXTINF:4.000000,",
+                "seg103.ts"), gravador, "canal1", viewerId);
+
+        assertThat(terceira).containsExactly(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                "#EXT-X-MEDIA-SEQUENCE:103",
+                "#EXT-X-DISCONTINUITY-SEQUENCE:1",
+                "#EXTINF:4.000000,",
+                "seg103.ts");
+    }
+
+    @Test
+    void origemComDiscontinuitySequenceSomaComAsNossas() {
+        // 1: fim do anúncio e volta ao programa na mesma janela
+        List<String> primeira = splicer.splice(List.of(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                "#EXT-X-MEDIA-SEQUENCE:101",
+                "#EXT-X-DISCONTINUITY-SEQUENCE:5",
+                "#EXT-X-CUE-OUT-CONT:4.0/8.0",
+                "#EXTINF:4.000000,",
+                "seg101.ts",
+                "#EXT-X-CUE-IN",
+                "#EXTINF:4.000000,",
+                "seg102.ts"), gravador, "canal1", viewerId);
+
+        assertThat(primeira).containsExactly(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                "#EXT-X-MEDIA-SEQUENCE:101",
+                "#EXT-X-DISCONTINUITY-SEQUENCE:5",
+                "#EXTINF:4.000000,",
+                "http://localhost:8000/ads/ad1/ad1_1.ts",
+                "#EXT-X-DISCONTINUITY",
+                "#EXTINF:4.000000,",
+                "seg102.ts");
+
+        // 2: o anúncio saiu, a marca do seg102 continua
+        List<String> segunda = splicer.splice(List.of(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                "#EXT-X-MEDIA-SEQUENCE:102",
+                "#EXT-X-DISCONTINUITY-SEQUENCE:5",
+                "#EXTINF:4.000000,",
+                "seg102.ts"), gravador, "canal1", viewerId);
+
+        assertThat(segunda).containsExactly(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                "#EXT-X-MEDIA-SEQUENCE:102",
+                "#EXT-X-DISCONTINUITY-SEQUENCE:5",
+                "#EXT-X-DISCONTINUITY",
+                "#EXTINF:4.000000,",
+                "seg102.ts");
+
+        // 3: o seg102 saiu: 5 da origem + 1 nossa
+        List<String> terceira = splicer.splice(List.of(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                "#EXT-X-MEDIA-SEQUENCE:103",
+                "#EXT-X-DISCONTINUITY-SEQUENCE:5",
+                "#EXTINF:4.000000,",
+                "seg103.ts"), gravador, "canal1", viewerId);
+
+        assertThat(terceira).containsExactly(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                "#EXT-X-MEDIA-SEQUENCE:103",
+                "#EXT-X-DISCONTINUITY-SEQUENCE:6",
+                "#EXTINF:4.000000,",
+                "seg103.ts");
+    }
 
 
     private List<Ad> createAds(int qtd_ads) {

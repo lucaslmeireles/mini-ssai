@@ -58,6 +58,7 @@ Você pode rodar o projeto usando o Docker.
 
 ```bash
 git clone https://github.com/lucaslmeireles/mini-ssai.git
+cd mini-ssai
 docker compose up
 ```
 
@@ -126,7 +127,7 @@ O cache é muito importante, evitando chamar o serviço de anúncios muitas veze
 
 O cálculo do breakId precisa se manter estável durante todo aquele anúncio. Dessa maneira, o cálculo foi feito usando o mediaSequence, os segmentos já vistos e o tempo decorrido. Para estabilizar foi usado também o Math.round(), com o objetivo de evitar que o tempo decorrido em segmentos seja truncado e desloque o breakId.
 
-MEDIA-SEQUENCE + segmentos vistos − tempo decorrido em segmentos (utiliza o TARGET-DURATION do manifesto)
+MEDIA-SEQUENCE + segmentos vistos − tempo decorrido em segmentos (utiliza o TARGETDURATION do manifesto)
 
 ### Fallback e timeout
 
@@ -135,6 +136,16 @@ Latência é o principal desafio a ser combatido quando o assunto é uma live. A
 ### Sem módulo compartilhado entre os serviços
 
 Para simplificar o projeto e definir bem que cada serviço tem sua própria estrutura. O Stitcher pode usar alguns campos do AdService, mas o próprio AdService pode se conectar a outros serviços de análise de marketing, por isso essa independência. Existe o custo de alguns records duplicados, mas o ganho em interoperabilidade dos módulos supera esse custo.
+
+### EXT-X-DISCONTINUITY-SEQUENCE
+
+Como a janela ao vivo desliza, as tags `EXT-X-DISCONTINUITY` acabam saindo do
+manifesto. O stitcher guarda, por espectador e canal, as posições das emendas
+ainda na janela e quantas já saíram. O cabeçalho é a soma desse contador com o
+valor enviado pela origem.
+
+O estado fica separado do cache de anúncios, porque precisa durar mais que a
+decisão sobre um intervalo.
 
 ## Observabilidade
 
@@ -163,12 +174,13 @@ O relatório do JaCoCo fica em `target/site/jacoco/index.html`.
 - **AdServiceAdProvider:** as métricas de tempo e de fallback para sucesso, erro, timeout e resposta vazia.
 - **Controller:** o `viewerId` no MDC durante a chamada e limpo depois (inclusive com exceção) e as respostas 400 para `viewerId` ausente ou inválido.
 - **Catálogo:** a validação estrita (campo desconhecido, segmentos fora do tamanho esperado, segmento nulo), que impede o serviço de subir com um catálogo inválido.
+- **Descontinuidades:** a contagem das emendas que saem da janela, recargas sem contar em dobro e a soma com o valor da origem.
 
 ### Cobertura
 
 | Serviço | Instruções | Branches |
 |---|---|---|
-| Stitcher | 89% | 89% |
+| Stitcher | 91% | 90% |
 | AdService | 99% | 90% |
 
 O que sobra sem cobertura é, em grande parte, a classe `main` de cada serviço e alguns ramos de tratamento de erro.
@@ -177,7 +189,7 @@ O que sobra sem cobertura é, em grande parte, a classe `main` de cada serviço 
 
 ### Ambiente
 
-Utilizei o k6 para executar os testes de carga, com até 50 VUs e um novo UUID por requisição, forçando uma nova chamada ao AdService. O manifesto utilizado nos testes é fixo, composto por uma única chamada para um segmento de anúncio.
+Utilizei o k6 para executar os testes de carga, com até 50 VUs e um novo UUID por requisição, forçando uma nova chamada ao AdService. O manifesto utilizado nos testes é fixo, composto por um único intervalo de anúncios de 32 s.
 
 ### Como simular falhas
 
@@ -228,17 +240,18 @@ Quando existe uma latência muito maior que o limite no Stitcher, ele cai automa
 
 O pior cenário esperado é a demora na resposta do AdService, que atingiu p95 de 318 ms. Já o cenário de AdService indisponível obteve p95 de 8,5 ms.
 
-Caso exista uma operação de timeout em produção, o espectador apenas "pagaria" esse tempo uma vez, já que nas requisições seguintes o fallback seria retornado do cache.
+Caso exista uma operação de timeout em produção, o espectador apenas "pagaria" esse tempo uma vez por intervalo, já que nas requisições seguintes o fallback seria retornado do cache.
 
 ## Limitações conhecidas
 
 Com o objetivo principal do projeto atendido, algumas funcionalidades ficaram fora do escopo atual, dentre elas o uso do budget definido em cada campanha do AdService e, junto com ele, outras métricas de marketing, como pacing e frequency cap.
 
-Outra limitação é que, por simplicidade, decidi não implementar um codificador/transcodificador no lado do AdService, assumindo que cada anúncio tem no máximo o tempo de um segmento original. Essa troca de 1 para 1 pode ocasionar erros caso os segmentos de um anúncio sejam maiores que o target duration do manifesto original. No caso deste repositório, por se tratar de uma simples reprodução, isso não é um problema: cada anúncio é validado na subida do serviço, evitando que um segmento tenha mais que ~4 s, admitindo uma tolerância máxima de 0,5 s. Apenas o último segmento de cada anúncio pode ter uma duração menor que os outros.
+Outra limitação é que, por simplicidade, decidi não implementar um codificador/transcodificador no lado do AdService, assumindo que cada segmento de anúncio tem no máximo o tempo de um segmento original. Essa troca de 1 para 1 pode ocasionar erros caso os segmentos de um anúncio sejam maiores que o target duration do manifesto original. No caso deste repositório, por se tratar de uma simples reprodução, isso não é um problema: cada anúncio é validado na subida do serviço, evitando que um segmento tenha mais que ~4 s, admitindo uma tolerância máxima de 0,5 s. Apenas o último segmento de cada anúncio pode ter uma duração menor que os outros.
+
+O estado das descontinuidades fica em memória: reiniciar o stitcher, passar mais de 5 minutos sem requisições ou exceder 1000 entradas zera a contagem, e o número pode diminuir. Com várias instâncias, seria preciso um armazenamento compartilhado (ex.: Redis). A origem precisa enviar `EXT-X-MEDIA-SEQUENCE`.
 
 ## Roadmap
 
-- Adicionar o DISCONTINUITY-SEQUENCE: A tag #EXT-X-DISCONTINUITY-SEQUENCE informa ao player quantas descontinuidades já saíram do começo da janela. Como o Stitcher insere #EXT-X-DISCONTINUITY nas emendas, ele precisa incrementar esse número quando uma emenda deixa de aparecer no manifesto, senão o player pode se perder ao entrar no meio de um anúncio.
-- AdScorer e PriorityScorer: implementar novos scores para selecionar anúncios mais personalizados ao cliente.
-- Adicionar um pequeno modelo de regressão logística usando ONNX para aprimorar a seleção de anúncios.
-- Adicionar rastreio de eventos: qual usuário viu até o final o anúncio e qual saiu no meio.
+- [] AdScorer e PriorityScorer: implementar novos scores para selecionar anúncios mais personalizados ao cliente.
+- [] Adicionar um pequeno modelo de regressão logística usando ONNX para aprimorar a seleção de anúncios.
+- [] Adicionar rastreio de eventos: qual usuário viu até o final o anúncio e qual saiu no meio.

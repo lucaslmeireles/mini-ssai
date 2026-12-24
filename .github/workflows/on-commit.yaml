@@ -45,3 +45,49 @@ jobs:
 
       - name: Construir imagens
         run: docker compose build
+      
+      - name: Subir stack para smoke test
+        run: docker compose up -d
+
+      - name: Aguardar serviços ficarem saudáveis
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fsS http://localhost:8081/actuator/health >/dev/null && \
+               curl -fsS http://localhost:8080/actuator/health >/dev/null && \
+               curl -fsS http://localhost:8000/canal.m3u8 >/dev/null; then
+              echo "Serviços prontos!"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Timeout aguardando serviços"
+          docker compose logs
+          exit 1
+
+      - name: Validar integração Stitcher -> AdService
+        run: |
+          MANIFEST=$(curl -fsS "http://localhost:8080/live/canal/manifest.m3u8?viewerId=11111111-1111-1111-1111-111111111111")
+          echo "$MANIFEST"
+          echo "$MANIFEST" | grep -q "#EXTM3U"
+          echo "$MANIFEST" | grep -q "/ads/"
+
+          # Garante que NÃO caiu no fallback e que houve chamada com outcome=success
+          python3 -c '
+          import json, urllib.request
+          fb = json.loads(urllib.request.urlopen("http://localhost:8080/actuator/metrics/ad.service.fallback").read())
+          fb_count = fb["measurements"][0]["value"]
+          assert fb_count == 0, f"Esperado fallback=0, mas foi {fb_count}"
+
+          ok = json.loads(urllib.request.urlopen("http://localhost:8080/actuator/metrics/ad.service.call?tag=outcome:success").read())
+          ok_count = ok["measurements"][0]["value"]
+          assert ok_count >= 1, f"Esperado outcome=success >= 1, mas foi {ok_count}"
+          print(f"OK! fallback={fb_count}, success={ok_count}")
+          '
+
+      - name: Derrubar stack e exibir logs em caso de falha
+        if: always()
+        run: |
+          if [ "${{ job.status }}" != "success" ]; then
+            docker compose logs --tail=50
+          fi
+          docker compose down -v

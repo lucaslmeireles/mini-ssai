@@ -39,7 +39,7 @@ public class AdServiceAdProvider implements AdProvider{
         List<Ad> ads = null;
         try {
             AdResponse response = client.get()
-                    .uri("/ads?channel={c}&maxDuration={d}",request.channel(),request.breakSeconds())
+                    .uri("/ads?channel={c}&maxDuration={d}&viewerId={v}", request.channel(), request.breakSeconds(), request.viewerId())
                     .retrieve()
                     .body(AdResponse.class);
 

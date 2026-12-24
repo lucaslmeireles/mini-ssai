@@ -52,11 +52,12 @@ class AdServiceAdProviderTest {
 
     @Test
     void devolveOsAnunciosDoAdService() {
-        server.expect(requestTo("http://ads.test/ads?channel=canal&maxDuration=32.0"))
+        UUID viewerId = getUUID();
+        server.expect(requestTo("http://ads.test/ads?channel=canal&maxDuration=32.0&viewerId=" + viewerId))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(JSON, MediaType.APPLICATION_JSON));
 
-        List<Ad> ads = provider.adsFor(new AdBreakRequest("canal", 32, getUUID(), "break"));
+        List<Ad> ads = provider.adsFor(new AdBreakRequest("canal", 32, viewerId, "break"));
 
         assertThat(ads).hasSize(1);
         assertThat(ads.get(0).id()).isEqualTo("ad1");
@@ -71,10 +72,11 @@ class AdServiceAdProviderTest {
             "240,   240.0"
     })
     void enviaADuracaoDoIntervaloNaUrl(double breakSeconds, String esperadoNaUrl) {
-        server.expect(requestTo("http://ads.test/ads?channel=canal&maxDuration=" + esperadoNaUrl))
+        UUID viewerId = getUUID();
+        server.expect(requestTo("http://ads.test/ads?channel=canal&maxDuration=" + esperadoNaUrl + "&viewerId=" + viewerId))
                 .andRespond(withSuccess(JSON, MediaType.APPLICATION_JSON));
 
-        provider.adsFor(new AdBreakRequest("canal", breakSeconds, getUUID(), "break"));
+        provider.adsFor(new AdBreakRequest("canal", breakSeconds, viewerId, "break"));
 
         server.verify();
     }
@@ -113,10 +115,11 @@ class AdServiceAdProviderTest {
 
     @Test
     void chamadaBemSucedidaRegistraTimerSuccessENaoIncrementaFallback(){
-        server.expect(requestTo("http://ads.test/ads?channel=canal&maxDuration=32.0"))
+        UUID viewerId = getUUID();
+        server.expect(requestTo("http://ads.test/ads?channel=canal&maxDuration=32.0&viewerId=" + viewerId))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(JSON, MediaType.APPLICATION_JSON));
-        provider.adsFor(new AdBreakRequest("canal", 32, getUUID(), "break"));
+        provider.adsFor(new AdBreakRequest("canal", 32, viewerId, "break"));
         assertThat(registry.get("ad.service.call").tag("outcome", "success").timer().count()).isEqualTo(1);
         assertThat(registry.find("ad.service.fallback").tag("reason", "error").counter().count()).isEqualTo(0);
     }
@@ -145,8 +148,9 @@ class AdServiceAdProviderTest {
 
     @Test
     void respostaSemAnunciosIncrementaFallbackComReasonEmptyERegistraTimerComOutcomeEmpty() {
-        server.expect(requestTo("http://ads.test/ads?channel=canal&maxDuration=32.0")).andRespond(withSuccess("{\"ads\":[]}", MediaType.APPLICATION_JSON));
-        provider.adsFor(new AdBreakRequest("canal", 32, getUUID(), "break"));
+        UUID viewerId = getUUID();
+        server.expect(requestTo("http://ads.test/ads?channel=canal&maxDuration=32.0&viewerId=" + viewerId)).andRespond(withSuccess("{\"ads\":[]}", MediaType.APPLICATION_JSON));
+        provider.adsFor(new AdBreakRequest("canal", 32, viewerId, "break"));
         assertThat(registry.get("ad.service.call").tag("outcome", "empty").timer().count()).isEqualTo(1);
         assertThat(registry.get("ad.service.fallback").tag("reason", "empty").counter().count()).isEqualTo(1);
     }

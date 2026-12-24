@@ -15,7 +15,7 @@ import java.util.UUID;
 
 @Component
 public class DiscontinuityTracker {
-    private final Cache<String, DiscontinuityState> cache;
+    private final Cache<DiscontinuityKey, DiscontinuityState> cache;
 
     @Autowired
     public DiscontinuityTracker(MeterRegistry registry) {
@@ -35,7 +35,8 @@ public class DiscontinuityTracker {
 
     public DiscontinuityState getDiscontinuitySequenceFor(UUID viewerId, String channel, int mediaSequence, Set<Integer> stitches) {
         Set<Integer> onWindow = new HashSet<>();
-        String key = getTrackerKey(viewerId, channel);
+        DiscontinuityKey key = getTrackerKey(viewerId, channel);
+
         return cache.asMap().compute(key, (k, val) -> {
             DiscontinuityState state = (val == null) ? createNewCacheEntry() : val;
             int passed = state.passed();
@@ -57,8 +58,8 @@ public class DiscontinuityTracker {
         return state.onWindow();
     }
 
-    private String getTrackerKey(UUID viewerId, String channel) {
-        return viewerId + channel;
+    private DiscontinuityKey getTrackerKey(UUID viewerId, String channel) {
+        return new DiscontinuityKey(channel, viewerId);
     }
 
     private DiscontinuityState createNewCacheEntry() {

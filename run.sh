@@ -13,7 +13,7 @@
 set -u
 
 # ======================= AJUSTE AQUI =======================
-BASE_DIR="$HOME/mini-ssai"
+BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STITCHER_DIR="$BASE_DIR/stitcher"
 AD_SERVICE_DIR="$BASE_DIR/ad-service"
 
@@ -114,15 +114,15 @@ start_all() {
 
   launch ad-service "$AD_SERVICE_DIR" "./mvnw spring-boot:run" || return 1
   wait_port ad-service "$AD_PORT" 120 || return 1
-  warmup ad-service "http://127.0.0.1:$AD_PORT/ads?channel=warmup&maxDuration=10"
+  warmup ad-service "http://127.0.0.1:$AD_PORT/ads?channel=warmup&maxDuration=10&viewerId=00000000-0000-0000-0000-000000000000"
 
   launch stitcher   "$STITCHER_DIR"   "./mvnw spring-boot:run" || return 1
   wait_port stitcher "$STITCHER_PORT" 120 || return 1
 
   echo
   echo "Pronto. Conferências rápidas:"
-  echo "  curl \"http://localhost:$AD_PORT/ads?channel=canal1&maxDuration=32\""
-  echo "  curl http://localhost:$STITCHER_PORT/<seu-endpoint-de-manifesto>"
+  echo "  curl \"http://localhost:$AD_PORT/ads?channel=canal1&maxDuration=32&viewerId=11111111-1111-1111-1111-111111111111\""
+  echo "  curl \"http://localhost:$STITCHER_PORT/live/canal/manifest.m3u8?viewerId=11111111-1111-1111-1111-111111111111\""
   echo "Parar: $0 stop  |  Reiniciar: $0 restart  |  Logs: $0 logs"
 }
 

@@ -11,12 +11,14 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class ChannelFilterTest {
 
     ChannelFilter filter = new ChannelFilter();
+    UUID viewerId = UUID.randomUUID();
     @Test
     void campanhaSemRestricaoDeCanalAceitaQualquerCanal() {
         var campaign = new Campaign(
@@ -27,7 +29,7 @@ public class ChannelFilterTest {
                 1500,
                 List.of(new AdSegment("url", 4.0)),
                 Set.of());
-        boolean result = filter.accepts(campaign, new AdRequest("canal1", "1", Duration.ofSeconds(32)));
+        boolean result = filter.accepts(campaign, new AdRequest("canal1", viewerId, Duration.ofSeconds(32)));
         assertThat(result).isTrue();
     }
 
@@ -41,7 +43,7 @@ public class ChannelFilterTest {
                 1500,
                 List.of(new AdSegment("url", 4.0)),
                 Set.of("canal1"));
-        boolean result = filter.accepts(campaign, new AdRequest("canal1", "1", Duration.ofSeconds(32)));
+        boolean result = filter.accepts(campaign, new AdRequest("canal1", viewerId, Duration.ofSeconds(32)));
         assertThat(result).isTrue();
     }
 
@@ -55,7 +57,7 @@ public class ChannelFilterTest {
                 1500,
                 List.of(new AdSegment("url", 4.0)),
                 Set.of("canal1", "canal2"));
-        boolean result = filter.accepts(campaign, new AdRequest("canal3", "1", Duration.ofSeconds(32)));
+        boolean result = filter.accepts(campaign, new AdRequest("canal3", viewerId, Duration.ofSeconds(32)));
         assertThat(result).isFalse();
     }
 
@@ -69,8 +71,8 @@ public class ChannelFilterTest {
                 1500,
                 List.of(new AdSegment("url", 4.0)),
                 Set.of("canal1", "canal2"));
-        boolean result = filter.accepts(campaign, new AdRequest("canal2", "1", Duration.ofSeconds(32)));
-        boolean result2 = filter.accepts(campaign, new AdRequest("canal1", "1", Duration.ofSeconds(32)));
+        boolean result = filter.accepts(campaign, new AdRequest("canal2", viewerId, Duration.ofSeconds(32)));
+        boolean result2 = filter.accepts(campaign, new AdRequest("canal1", viewerId, Duration.ofSeconds(32)));
         assertThat(result).isTrue();
         assertThat(result2).isTrue();
     }
@@ -85,8 +87,8 @@ public class ChannelFilterTest {
                 1500,
                 List.of(new AdSegment("url", 4.0)),
                 Set.of("canal1"));
-        boolean result = filter.accepts(campaign, new AdRequest("Canal1", "1", Duration.ofSeconds(32)));
-        boolean result2 = filter.accepts(campaign, new AdRequest("canal1", "1", Duration.ofSeconds(32)));
+        boolean result = filter.accepts(campaign, new AdRequest("Canal1", viewerId, Duration.ofSeconds(32)));
+        boolean result2 = filter.accepts(campaign, new AdRequest("canal1", viewerId, Duration.ofSeconds(32)));
         assertThat(result).isFalse();
         assertThat(result2).isTrue();
     }

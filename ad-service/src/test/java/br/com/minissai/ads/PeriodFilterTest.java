@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.time.*;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -19,7 +20,7 @@ class PeriodFilterTest {
             Clock.fixed(Instant.parse("2026-11-11T12:00:00Z"), ZoneOffset.UTC);
 
     private final PeriodFilter filter = new PeriodFilter(clock);
-    private final AdRequest request = new AdRequest("canal", "viewer1", Duration.ofSeconds(32));
+    private final AdRequest request = new AdRequest("canal", UUID.randomUUID(), Duration.ofSeconds(32));
 
     @Test
     void rejeitaCampanhaJaEncerrada() {

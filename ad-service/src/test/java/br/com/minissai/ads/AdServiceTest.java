@@ -16,12 +16,13 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class AdServiceTest {
 
-    private final AdRequest request = new AdRequest("canal", "viewer1", Duration.ofSeconds(32));
+    private final AdRequest request = new AdRequest("canal", UUID.randomUUID(), Duration.ofSeconds(32));
     private final CampaignSelector selector = new GreedySelector();
 
     @Test
@@ -70,7 +71,7 @@ class AdServiceTest {
         CampaignProvider provider = () -> List.of(a, b);
         ChannelFilter channelFilter = new ChannelFilter();
         var service = new AdService(provider, List.of(channelFilter), selector);
-        assertThat(service.getAds(new AdRequest("canal2", "1", Duration.ofSeconds(32)))).containsExactly(b);
+        assertThat(service.getAds(new AdRequest("canal2", UUID.randomUUID(), Duration.ofSeconds(32)))).containsExactly(b);
     }
 
 

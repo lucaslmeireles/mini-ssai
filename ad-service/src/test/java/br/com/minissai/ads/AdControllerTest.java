@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -47,7 +48,9 @@ class AdControllerTest {
                 Set.of("canal1"));
         when(service.getAds(any())).thenReturn(List.of(campaign));
 
-        mvc.perform(get("/ads").param("channel", "canal1").param("maxDuration", "32"))
+        mvc.perform(get("/ads").param("channel", "canal1")
+                .param("maxDuration", "32")
+                .param("viewerId", UUID.randomUUID().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalDuration").value(8.0))
                 .andExpect(jsonPath("$.ads[0].id").value("A1"))
@@ -60,7 +63,7 @@ class AdControllerTest {
     void semAnunciosDevolveListaVazia() throws Exception {
         when(service.getAds(any())).thenReturn(List.of());
 
-        mvc.perform(get("/ads").param("channel", "canal1").param("maxDuration", "32"))
+        mvc.perform(get("/ads").param("channel", "canal1").param("maxDuration", "32").param("viewerId", UUID.randomUUID().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ads").isEmpty())
                 .andExpect(jsonPath("$.totalDuration").value(0.0));
@@ -70,7 +73,7 @@ class AdControllerTest {
     void repassaCanalEDuracaoMaximaParaOService() throws Exception {
         when(service.getAds(any())).thenReturn(List.of());
 
-        mvc.perform(get("/ads").param("channel", "canal1").param("maxDuration", "32"))
+        mvc.perform(get("/ads").param("channel", "canal1").param("maxDuration", "32").param("viewerId", UUID.randomUUID().toString()))
                 .andExpect(status().isOk());
 
         var captor = ArgumentCaptor.forClass(AdRequest.class);

@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -20,17 +21,17 @@ class DurationFilterTest {
 
     @Test
     void aceitaCampanhaMenorQueOMaximo() {
-        assertTrue(filter.accepts(campaignDe(30), requestComMax(32)));
+        assertTrue(filter.accepts(campaignDe(30), requestComMax()));
     }
 
     @Test
     void aceitaCampanhaIgualAoMaximo() {
-        assertTrue(filter.accepts(campaignDe(32), requestComMax(32)));
+        assertTrue(filter.accepts(campaignDe(32), requestComMax()));
     }
 
     @Test
     void rejeitaCampanhaMaiorQueOMaximo() {
-        assertFalse(filter.accepts(campaignDe(60), requestComMax(32)));
+        assertFalse(filter.accepts(campaignDe(60), requestComMax()));
     }
 
     private Campaign campaignDe(double segundos) {
@@ -41,7 +42,7 @@ class DurationFilterTest {
                 Set.of("canal1"));
     }
 
-    private AdRequest requestComMax(int segundos) {
-        return new AdRequest("canal", "viewer1", Duration.ofSeconds(segundos));
+    private AdRequest requestComMax() {
+        return new AdRequest("canal", UUID.randomUUID(), Duration.ofSeconds(32));
     }
 }

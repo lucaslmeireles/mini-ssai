@@ -25,7 +25,7 @@ public class AdController {
     @GetMapping("")
     public AdResponse getAds(@Valid AdsQuery query
     ) {
-        List<Campaign> ads = service.getAds(query.toRequest("chumbado"));
+        List<Campaign> ads = service.getAds(query.toRequest());
         return AdResponse.from(ads);
     }
 }

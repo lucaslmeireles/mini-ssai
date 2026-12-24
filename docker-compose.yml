@@ -10,20 +10,24 @@ services:
 
   ffmpeg:
     build: ./ffmpeg
-    user: "${UID}:${GID}"
+    user: "${UID:-1000}:${GID:-1000}"
     volumes:
       - ./live:/live
     restart: unless-stopped
-    command: >
-      ffmpeg -re
-      -f lavfi -i "testsrc=size=1280x720:rate=25"
-      -f lavfi -i "sine=frequency=440:sample_rate=48000"
-      -vf format=yuv420p
-      -c:v libx264 -preset veryfast -g 50 -sc_threshold 0
-      -c:a aac -b:a 128k
-      -f hls -hls_time 4 -hls_list_size 6
-      -hls_flags delete_segments
-      /live/canal.m3u8
+    command:
+      - /bin/sh
+      - -c
+      - >-
+        rm -f /live/canal.m3u8 /live/canal.m3u8.tmp /live/canal*.ts &&
+        exec ffmpeg -re
+        -f lavfi -i "testsrc=size=1280x720:rate=25"
+        -f lavfi -i "sine=frequency=440:sample_rate=48000"
+        -vf format=yuv420p
+        -c:v libx264 -preset veryfast -g 50 -sc_threshold 0
+        -c:a aac -b:a 128k
+        -f hls -hls_time 4 -hls_list_size 6
+        -hls_flags delete_segments
+        /live/canal.m3u8
 
   ad-service:
     build: ./ad-service

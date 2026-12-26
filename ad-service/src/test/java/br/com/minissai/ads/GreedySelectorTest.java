@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -54,6 +55,32 @@ public class GreedySelectorTest {
 
         assertThat(selector.select(List.of(a, b, c), Duration.ofSeconds(32)))
                 .containsExactly(a, c);
+    }
+
+    @Test
+    void todaCampanhaQueCabePodeSerEscolhida() {
+        var a = campaignComSegmentos(new AdSegment("a", 30));
+        var b = campaignComSegmentos(new AdSegment("a", 32));
+        var c = campaignComSegmentos(new AdSegment("a", 2));
+        Set<Campaign> campaings = new HashSet<>();
+        for (int i =0 ; i < 10; i++) {
+            selector.select(List.of(a, b, c), Duration.ofSeconds(32)).forEach(camapin -> campaings.add(camapin));
+        }
+
+        assertThat(campaings).contains(a,b,c);
+    }
+
+    @Test
+    void nuncaUltrapassaADuracaoMaxima() {
+        var a = campaignComSegmentos(new AdSegment("a", 30));
+        var b = campaignComSegmentos(new AdSegment("a", 40));
+        var c = campaignComSegmentos(new AdSegment("a", 2));
+        Set<Campaign> campaings = new HashSet<>();
+        for (int i =0 ; i < 10; i++) {
+            selector.select(List.of(a, b, c), Duration.ofSeconds(32)).forEach(camapin -> campaings.add(camapin));
+        }
+
+        assertThat(campaings).contains(a,c);
     }
 
     private Campaign campaignComSegmentos(AdSegment... segments) {

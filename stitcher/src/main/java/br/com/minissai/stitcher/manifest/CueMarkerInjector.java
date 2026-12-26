@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 @Component
 public class CueMarkerInjector {
@@ -34,14 +35,16 @@ public class CueMarkerInjector {
             if (line.startsWith("#EXTINF")) {
                 if (i + 1 < manifest.size() && !manifest.get(i + 1).startsWith("#")) {
                     int mediaSeqMod30 = mediaSequence % CYCLE_SEGMENTS;
-                    if (mediaSeqMod30 == 0) {
-                        result.add(pushCueOut(BREAK_SEGMENTS*targetDuration));
+                    int cycle = mediaSequence / CYCLE_SEGMENTS;
+                    int breakSegments = breakSegmentsFor(cycle);
+                    if (mediaSeqMod30 == 0 && mediaSequence > 0) {
+                        result.add(pushCueOut(breakSegments*targetDuration));
                     }
-                    if (mediaSeqMod30 == BREAK_SEGMENTS) {
+                    if (mediaSeqMod30 == breakSegments) {
                         result.add(pushCueIn());
                     }
-                    if (mediaSeqMod30 >= 1 && mediaSeqMod30 < BREAK_SEGMENTS){
-                        result.add(pushCueOutCont(mediaSeqMod30*targetDuration, BREAK_SEGMENTS*targetDuration));
+                    if (mediaSeqMod30 >= 1 && mediaSeqMod30 < breakSegments){
+                        result.add(pushCueOutCont(mediaSeqMod30*targetDuration, breakSegments*targetDuration));
                     }
                 }
                 mediaSequence++;
@@ -61,6 +64,11 @@ public class CueMarkerInjector {
 
     public String pushCueOut(int seconds){
         return "#EXT-X-CUE-OUT:DURATION=" + seconds;
+    }
+
+    public int breakSegmentsFor(int cycle) {
+        int seed = cycle * 758456;
+        return new Random(seed).nextInt(1,5) * 4;
     }
 
 

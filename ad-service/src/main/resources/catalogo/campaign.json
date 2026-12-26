@@ -39,5 +39,61 @@
       { "url": "ads/ad3/ad3_1.ts", "duration": 4.0 },
       { "url": "ads/ad3/ad3_2.ts", "duration": 2.0 }
     ]
+  },
+  {
+    "id": "camp4",
+    "ad": { "id": "ad4", "company": "Empresa Exemplo" },
+    "allowedChannels": ["canal1", "canal2", "canal", "teste"],
+    "startDate": "2026-11-01T00:00:00",
+    "endDate": "2028-12-31T23:59:59",
+    "budget": 1000,
+    "segments": [
+      { "url": "ads/ad4/ad4_0.ts", "duration": 4.0 },
+      { "url": "ads/ad4/ad4_1.ts", "duration": 4.0 }
+    ]
+  },
+  {
+    "id": "camp5",
+    "ad": { "id": "ad5", "company": "Empresa Exemplo" },
+    "allowedChannels": ["canal1", "canal2", "canal", "teste"],
+    "startDate": "2026-11-01T00:00:00",
+    "endDate": "2028-12-31T23:59:59",
+    "budget": 1000,
+    "segments": [
+      { "url": "ads/ad5/ad5_0.ts", "duration": 4.0 },
+      { "url": "ads/ad5/ad5_1.ts", "duration": 4.0 }
+    ]
+  },
+  {
+    "id": "camp6",
+    "ad": { "id": "ad6", "company": "Empresa Exemplo" },
+    "allowedChannels": ["canal1", "canal2", "canal", "teste"],
+    "startDate": "2026-11-01T00:00:00",
+    "endDate": "2028-12-31T23:59:59",
+    "budget": 1000,
+    "segments": [
+      { "url": "ads/ad6/ad6_0.ts", "duration": 4.0 },
+      { "url": "ads/ad6/ad6_1.ts", "duration": 4.0 },
+      { "url": "ads/ad6/ad6_2.ts", "duration": 4.0 },
+      { "url": "ads/ad6/ad6_3.ts", "duration": 4.0 }
+    ]
+  },
+  {
+    "id": "camp7",
+    "ad": { "id": "ad7", "company": "Empresa Exemplo" },
+    "allowedChannels": ["canal1", "canal2", "canal", "teste"],
+    "startDate": "2026-11-01T00:00:00",
+    "endDate": "2028-12-31T23:59:59",
+    "budget": 1000,
+    "segments": [
+      { "url": "ads/ad7/ad7_0.ts", "duration": 4.0 },
+      { "url": "ads/ad7/ad7_1.ts", "duration": 4.0 },
+      { "url": "ads/ad7/ad7_2.ts", "duration": 4.0 },
+      { "url": "ads/ad7/ad7_3.ts", "duration": 4.0 },
+      { "url": "ads/ad7/ad7_4.ts", "duration": 4.0 },
+      { "url": "ads/ad7/ad7_5.ts", "duration": 4.0 },
+      { "url": "ads/ad7/ad7_6.ts", "duration": 4.0 },
+      { "url": "ads/ad7/ad7_7.ts", "duration": 4.0 }
+    ]
   }
 ]

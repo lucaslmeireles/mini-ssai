@@ -2,13 +2,17 @@ package br.com.minissai.stitcher;
 
 import br.com.minissai.stitcher.manifest.CueMarkerInjector;
 import br.com.minissai.stitcher.manifest.SegmentUrlRewriter;
+import org.assertj.core.data.Percentage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -56,6 +60,51 @@ class CueMarkerInjectorTest {
         List<String> result = injector.inject(input);
 
         assertThat(result).containsExactlyElementsOf(input);
+    }
+
+    @Test
+    void mesmoCicloRecebeSempreAMesmaDuracao() {
+        int breakSegments = injector.breakSegmentsFor(2);
+        int breakSegments2 = injector.breakSegmentsFor(2);
+        assertThat(breakSegments).isEqualTo(breakSegments2);
+    }
+
+    @Test
+    void cueOutContEMantemOTotalDoCueOut() {
+        List<String> manifest = new ArrayList<>(List.of(
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:4",
+                "#EXT-X-MEDIA-SEQUENCE:0"));
+        for (int i = 0; i < 30; i++) {
+            manifest.add("#EXTINF:4.000000,");
+            manifest.add("seg" + i + ".ts");
+        }
+        int segmentos = injector.breakSegmentsFor(0);
+        int total = segmentos * 4;
+
+        List<String> result = injector.inject(manifest);
+
+        assertThat(result).contains("#EXT-X-CUE-OUT:DURATION=" + total);
+
+        List<String> conts = result.stream()
+                .filter(l -> l.startsWith("#EXT-X-CUE-OUT-CONT:"))
+                .toList();
+
+        // o primeiro segmento leva o CUE-OUT; os demais levam CONT
+        assertThat(conts)
+                .hasSize(segmentos - 1)
+                .allMatch(l -> l.endsWith("/" + total));
+    }
+
+    @Test
+    void ciclosDiferentesTemDuracoesDiferentes() {
+        Set<Integer> duracoes = new HashSet<>();
+
+        for (int cycle = 0; cycle < 100; cycle++) {
+            duracoes.add(injector.breakSegmentsFor(cycle));
+        }
+
+        assertThat(duracoes).containsExactlyInAnyOrder(4, 8, 12, 16);
     }
 
     // Lê um arquivo de src/test/resources/manifest/ e devolve as linhas.

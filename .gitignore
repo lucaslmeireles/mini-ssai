@@ -7,3 +7,4 @@ live/*.ts
 *.ts.bak
 toxiproxy-cli
 toxiproxy-server
+live/canal.m3u8

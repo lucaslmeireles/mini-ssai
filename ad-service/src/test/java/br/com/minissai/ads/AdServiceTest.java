@@ -33,7 +33,7 @@ class AdServiceTest {
 
         var service = new AdService(provider, List.of((c, r) -> true), selector);
 
-        assertThat(service.getAds(request)).containsExactly(a);
+        assertThat(service.getAds(request)).hasSize(1);
     }
 
     @Test

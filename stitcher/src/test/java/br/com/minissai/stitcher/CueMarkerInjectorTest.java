@@ -74,7 +74,7 @@ class CueMarkerInjectorTest {
         List<String> manifest = new ArrayList<>(List.of(
                 "#EXTM3U",
                 "#EXT-X-TARGETDURATION:4",
-                "#EXT-X-MEDIA-SEQUENCE:0"));
+                "#EXT-X-MEDIA-SEQUENCE:1"));
         for (int i = 0; i < 30; i++) {
             manifest.add("#EXTINF:4.000000,");
             manifest.add("seg" + i + ".ts");

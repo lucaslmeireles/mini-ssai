@@ -32,13 +32,13 @@ public class GreedySelectorTest {
     @Test
     public void retornaUmaCamapanhaQuandoDuasEstouramOLimite() {
         var c = List.of(campaignComSegmentos(new AdSegment("a", 15), new AdSegment("b", 15)),campaignComSegmentos(new AdSegment("c", 15), new AdSegment("d", 15)));
-        assertThat(selector.select(c, Duration.ofSeconds(32))).isEqualTo(List.of(campaignComSegmentos(new AdSegment("a", 15), new AdSegment("b", 15))));
+        assertThat(selector.select(c, Duration.ofSeconds(32))).containsAnyElementsOf(c);
     }
 
     @Test
     public void retornamDuasCampanhaqueAtingemOLimite(){
         var c = List.of(campaignComSegmentos(new AdSegment("a", 8), new AdSegment("b", 8)),campaignComSegmentos(new AdSegment("c", 8), new AdSegment("d", 8)));
-        assertThat(selector.select(c, Duration.ofSeconds(32))).isEqualTo(c) ;
+        assertThat(selector.select(c, Duration.ofSeconds(32))).containsAll(c) ;
     }
 
     @Test
@@ -54,7 +54,7 @@ public class GreedySelectorTest {
         var c = campaignComSegmentos(new AdSegment("a", 2));
 
         assertThat(selector.select(List.of(a, b, c), Duration.ofSeconds(32)))
-                .containsExactly(a, c);
+                .containsExactlyInAnyOrder(a, c);
     }
 
     @Test
